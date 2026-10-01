@@ -2,9 +2,21 @@ import json
 import os
 import re
 
-from flask import abort, render_template, request
+from flask import abort, redirect, render_template, request, session, url_for
 
 from models import ITChange
+from services.bind_remediation_workflow import (
+    APPLY_COMMAND,
+    RECURSION_COMMAND,
+    RESOLUTION_COMMAND,
+    RESTORE_COMMAND,
+    ROLLBACK_COMMAND,
+    BindRemediationWorkflow,
+    DeterministicAnsibleExecutionAdapter,
+    DeterministicDnsVerificationAdapter,
+    DeterministicLabInspectionAdapter,
+    WorkflowError,
+)
 from services.cisa_kev_service import CisaKevService, CisaKevSourceError
 from services.nvd_service import (
     NvdConfigurationError,
@@ -21,6 +33,30 @@ REVIEW_QUESTIONS = ("affected", "serious", "action")
 
 
 def register_routes(app):
+    app.extensions["bind_remediation_workflow"] = BindRemediationWorkflow(
+        inspection=DeterministicLabInspectionAdapter(),
+        ansible=DeterministicAnsibleExecutionAdapter(),
+        verification=DeterministicDnsVerificationAdapter(
+            lambda: app.config.get("BIND_VERIFICATION_OUTCOMES", {})
+        ),
+    )
+
+    def render_bind_workflow(state, error=None, status_code=200, form_values=None):
+        return (
+            render_template(
+                "bind_remediation.html",
+                workflow=state,
+                error=error,
+                form_values=form_values or {},
+                apply_command=APPLY_COMMAND,
+                rollback_command=ROLLBACK_COMMAND,
+                resolution_command=RESOLUTION_COMMAND,
+                recursion_command=RECURSION_COMMAND,
+                restore_command=RESTORE_COMMAND,
+            ),
+            status_code,
+        )
+
     @app.route("/")
     def index():
         return render_template("index.html")
@@ -61,6 +97,31 @@ def register_routes(app):
             selected_change_type=selected_change_type,
             risk_counts=risk_counts,
         )
+
+    @app.get("/bind-remediation")
+    def bind_remediation():
+        workflow = app.extensions["bind_remediation_workflow"]
+        state = session.get("bind_remediation") or workflow.initial_state()
+        return render_bind_workflow(state)
+
+    @app.post("/bind-remediation/actions")
+    def bind_remediation_action():
+        workflow = app.extensions["bind_remediation_workflow"]
+        state = session.get("bind_remediation") or workflow.initial_state()
+        try:
+            state = workflow.transition(
+                state, request.form.get("action", ""), request.form
+            )
+        except WorkflowError as exc:
+            return render_bind_workflow(
+                state,
+                error=exc.message,
+                status_code=exc.status_code,
+                form_values=request.form,
+            )
+        session["bind_remediation"] = state
+        session.modified = True
+        return redirect(url_for("bind_remediation"))
 
     @app.route("/prototype/external-intelligence")
     def external_intelligence_prototype():

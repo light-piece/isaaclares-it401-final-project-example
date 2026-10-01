@@ -45,11 +45,11 @@ The current review state of an IT Change. Assignment 1 uses Draft, Needs Review,
 _Avoid_: Approval, progress, state
 
 **Approval Record**:
-A note that a required human review area, such as Network, Security, Systems, or App Owner, has a Pending or Signed Off status for an IT Change. An Approval Record is displayed as metadata; InfraRisk Analyzer does not grant approval authority.
+A record of a human review status or an Operator’s explicit authorization of a bounded local-lab action. An Approval Record never grants production approval authority.
 _Avoid_: App approval, decision, permission
 
 **Audit Trail**:
-A short chronological record of important review events for an IT Change. Assignment 1 displays two or three concise events per change.
+A chronological record of important events in a Change-Risk Review, including inspection, authorization, execution, verification, and recovery when those events occur.
 _Avoid_: History, log, activity feed
 
 **Risk Signal**:
@@ -95,6 +95,22 @@ _Avoid_: Vulnerability number, security ticket
 **Known Exploited Vulnerability**:
 A vulnerability that a trusted source identifies as exploited in the wild. It is evidence that can elevate Change Risk; it is not an automatic decision about an IT Change.
 _Avoid_: Confirmed breach, automatic block
+
+**Evidence Artifact**:
+A concrete configuration excerpt, container observation, command output, or source record inspected during a Change-Risk Review. An Evidence Artifact supports interpretation but does not make the decision for the Operator.
+_Avoid_: Proof without qualification, automatic finding
+
+**Remediation Plan**:
+The Operator-authored, reviewable description of a bounded infrastructure change, including its target, intended configuration, service action, predicted impact, and Rollback Plan.
+_Avoid_: Automatic fix, generated command
+
+**Verification Check**:
+A command with expected evidence, observed evidence, and an Operator interpretation used to decide whether an applied remediation preserved required behavior and addressed its Risk Finding.
+_Avoid_: Playbook success, health assumption
+
+**Ansible Command**:
+A registered, bounded command that applies or rolls back a reviewed Remediation Plan in the controlled local lab. InfraRisk Analyzer does not accept arbitrary shell commands.
+_Avoid_: Free-form command, production automation
 
 **Change Review Board**:
 The workspace where an Operator compares proposed IT Changes, filters them by Risk Level and Change Type, and reviews mitigations before escalation.

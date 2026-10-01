@@ -30,6 +30,12 @@ NVD supplies the technical vulnerability record. CISA supplies an independent ex
 7. Guided questions separate source facts from Operator interpretation: verify applicability, consider the severity or known-exploitation signal, and coordinate mitigation and rollback review.
 8. The page shows source attribution, retrieval timestamps, technical details, and explicit limits. External evidence does not change the IT Change's Risk Level, Review Status, Approval Records, or Audit Trail.
 
+### Guided BIND Remediation Lab
+
+The `/bind-remediation` route adds a stateful, local-only learning workflow. An Operator starts a deterministic BIND lab scenario, inspects configuration and runtime evidence, identifies unrestricted recursion, explains its consequence, and manually writes an Ansible inventory, Remediation Plan, and Rollback Plan. The workflow then requires impact review and explicit local-lab approval before it exposes a registered apply command.
+
+After apply, the Operator runs separate normal-resolution and recursion checks, compares expected with observed evidence, and records a pass/fail conclusion. Failed verification requires the registered rollback command and a restored-state verification before the review can close. Inspection, Ansible execution, and DNS verification are replaceable adapters; the current adapters simulate bounded local actions and never invoke arbitrary shell commands or production systems.
+
 ## Information Model
 
 ### Locally stored IT Change
@@ -91,6 +97,8 @@ The tests mock external responses and therefore do not require a network connect
 - One combined review page containing local change context, NVD evidence, CISA evidence, source attribution, retrieval timestamps, and guided interpretation.
 - Explicit distinction between source facts and Operator judgment; External Intelligence never changes a manually assigned Risk Level.
 - Friendly handling for invalid input, unknown Change Tickets, missing credentials, API errors, rate limiting, network failures, empty NVD results, malformed JSON, changed CISA HTML, and partial results.
+- Guided local BIND remediation from evidence inspection through a manual Ansible Remediation Plan, impact review, bounded approval, apply, DNS verification, explicit conclusion, rollback, restored-state verification, and Audit Trail.
+- Application-level workflow seam with replaceable deterministic inspection, Ansible, and DNS verification adapters.
 
 ## Error Handling
 
@@ -153,6 +161,7 @@ models/__init__.py           IT Change and Approval Record models
 routes/main.py               Home, Change Review Board, and intelligence routes
 services/nvd_service.py      NVD JSON acquisition and normalization
 services/cisa_kev_service.py CISA HTML acquisition, parsing, normalization, cache
+services/bind_remediation_workflow.py Stateful BIND workflow and deterministic adapters
 templates/                   Shared, board, and External Intelligence views
 static/style.css             Responsive presentation
 tests/                       Route and service tests with mocked sources

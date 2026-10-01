@@ -12,48 +12,47 @@
     </header>
 
     <ol class="bind-progress" aria-label="Remediation workflow stages">
-        {% set steps = [('Setup', ['setup']), ('Inspect', ['inspect', 'identify', 'explain']), ('Build', ['build']), ('Review', ['review', 'approve']), ('Apply', ['apply']), ('Verify', ['verify', 'conclude', 'complete-ready']), ('Recover', ['recover', 'verify-restored', 'recovered-ready']), ('Complete', ['complete', 'complete-recovered'])] %}
-        {% for label, stage_names in steps %}
-        <li class="{% if workflow.stage in stage_names %}current{% endif %}">{{ loop.index }}. {{ label }}</li>
+        {% for step in page.progress %}
+        <li class="{% if step.current %}current{% endif %}">{{ loop.index }}. {{ step.label }}</li>
         {% endfor %}
     </ol>
 
-    {% if error %}<div class="workflow-message error" role="alert"><strong>Action unavailable.</strong> {{ error }}</div>{% endif %}
-    <div class="workflow-message" aria-live="polite">{{ workflow.notice }}</div>
+    {% if page.error %}<div class="workflow-message error" role="alert"><strong>Action unavailable.</strong> {{ page.error }}</div>{% endif %}
+    <div class="workflow-message" aria-live="polite">{{ page.notice }}</div>
 
     <div class="bind-layout">
         <div class="bind-main">
             <section class="workflow-panel">
                 <p class="eyebrow">01 · Setup and systems</p>
                 <h2>Start a bounded DNS lab</h2>
-                {% if not workflow.lab %}
+                {% if page.actions.start %}
                 <p>The deterministic adapter models one intentionally misconfigured BIND server and one DNS verification client without touching production infrastructure.</p>
                 <form method="post" action="{{ url_for('bind_remediation_action') }}">
-                    <input type="hidden" name="action" value="start">
+                    <input type="hidden" name="action" value="{{ page.actions.start.token }}">
                     <button class="button" type="submit">Start controlled local lab</button>
                 </form>
                 {% else %}
                 <div class="system-grid">
-                    {% for system in workflow.lab.systems %}
+                    {% for system in page.lab.systems %}
                     <article><h3>{{ system.name }}</h3><p>{{ system.role }}</p><code>{{ system.address }}</code></article>
                     {% endfor %}
                 </div>
-                {% if not workflow.evidence %}
+                {% if page.actions.inspect %}
                 <form method="post" action="{{ url_for('bind_remediation_action') }}">
-                    <input type="hidden" name="action" value="inspect">
+                    <input type="hidden" name="action" value="{{ page.actions.inspect.token }}">
                     <button class="button" type="submit">Inspect configuration and runtime evidence</button>
                 </form>
                 {% endif %}
                 {% endif %}
             </section>
 
-            {% if workflow.evidence %}
+            {% if page.sections.evidence %}
             <section class="workflow-panel">
                 <p class="eyebrow">02 · Evidence before interpretation</p>
                 <h2>Compare local-system facts</h2>
                 <p class="source-separation">Source facts explain the general BIND behavior and operational risk. They do not prove local exposure. Local-system facts directly describe this controlled Affected System.</p>
                 <div class="source-fact-grid">
-                    {% for source_fact in workflow.source_facts %}
+                    {% for source_fact in page.source_facts %}
                     <article>
                         <span>Source fact</span>
                         <h3>{{ source_fact.source }}</h3>
@@ -64,7 +63,7 @@
                 </div>
                 <h3>Local-system facts</h3>
                 <div class="evidence-grid">
-                    {% for artifact in workflow.evidence %}
+                    {% for artifact in page.evidence %}
                     <article>
                         <span>{{ artifact.kind }}</span><h3>{{ artifact.name }}</h3>
                         <p><strong>Command</strong></p><pre><code>{{ artifact.command }}</code></pre>
@@ -73,63 +72,63 @@
                     </article>
                     {% endfor %}
                 </div>
-                {% if not workflow.finding %}
+                {% if page.actions.identify %}
                 <form method="post" action="{{ url_for('bind_remediation_action') }}" class="workflow-form">
-                    <input type="hidden" name="action" value="identify">
+                    <input type="hidden" name="action" value="{{ page.actions.identify.token }}">
                     <label for="finding">Which Risk Finding is supported by the evidence?</label>
                     <select id="finding" name="finding" required>
                         <option value="">Choose an interpretation</option>
-                        <option value="unrestricted-recursion">Unrestricted DNS recursion</option>
-                        <option value="service-stopped">BIND service is stopped</option>
-                        <option value="dns-unreachable">DNS port is unreachable</option>
+                        <option value="unrestricted-recursion" {% if page.form_values.get('finding') == 'unrestricted-recursion' %}selected{% endif %}>Unrestricted DNS recursion</option>
+                        <option value="service-stopped" {% if page.form_values.get('finding') == 'service-stopped' %}selected{% endif %}>BIND service is stopped</option>
+                        <option value="dns-unreachable" {% if page.form_values.get('finding') == 'dns-unreachable' %}selected{% endif %}>DNS port is unreachable</option>
                     </select>
                     <button class="button" type="submit">Check interpretation</button>
                 </form>
                 {% else %}
-                <div class="finding"><strong>Risk Finding:</strong> {{ workflow.finding }}</div>
+                <div class="finding"><strong>Risk Finding:</strong> {{ page.finding }}</div>
                 {% endif %}
             </section>
             {% endif %}
 
-            {% if workflow.finding %}
+            {% if page.sections.plan %}
             <section class="workflow-panel">
                 <p class="eyebrow">03 · Explain and build</p>
                 <h2>Connect evidence to a bounded Mitigation</h2>
-                {% if not workflow.explanation %}
+                {% if page.actions.explain %}
                 <form method="post" action="{{ url_for('bind_remediation_action') }}" class="workflow-form">
-                    <input type="hidden" name="action" value="explain">
+                    <input type="hidden" name="action" value="{{ page.actions.explain.token }}">
                     <label for="explanation">Why does unrestricted recursion matter?</label>
-                    <textarea id="explanation" name="explanation" rows="5" required>{{ form_values.get('explanation', '') }}</textarea>
+                    <textarea id="explanation" name="explanation" rows="5" required>{{ page.form_values.get('explanation', '') }}</textarea>
                     <p class="field-help">Explain who can use the service, how recursive lookups may be abused, and the operational consequence.</p>
                     <button class="button" type="submit">Submit explanation</button>
                 </form>
                 {% else %}
-                <blockquote>{{ workflow.explanation }}</blockquote>
-                {% if not workflow.remediation_plan or workflow.stage == 'build' %}
+                <blockquote>{{ page.explanation }}</blockquote>
+                {% if page.sections.draft_form %}
                 <form method="post" action="{{ url_for('bind_remediation_action') }}" class="workflow-form">
-                    <input type="hidden" name="action" value="draft">
+                    <input type="hidden" name="action" value="{{ page.actions.draft.token }}">
                     <label for="inventory">Ansible inventory</label>
-                    <textarea id="inventory" name="inventory" rows="4" required>{{ form_values.get('inventory', workflow.remediation_plan.get('inventory', '')) }}</textarea>
+                    <textarea id="inventory" name="inventory" rows="4" required>{{ page.form_values.get('inventory', page.remediation_plan.get('inventory', '')) }}</textarea>
                     <label for="remediation">Remediation Plan · Ansible playbook</label>
-                    <textarea id="remediation" name="remediation" rows="12" required>{{ form_values.get('remediation', workflow.remediation_plan.get('remediation', '')) }}</textarea>
+                    <textarea id="remediation" name="remediation" rows="12" required>{{ page.form_values.get('remediation', page.remediation_plan.get('remediation', '')) }}</textarea>
                     <label for="rollback_plan">Rollback Plan</label>
-                    <textarea id="rollback_plan" name="rollback_plan" rows="4" required>{{ form_values.get('rollback_plan', workflow.remediation_plan.get('rollback_plan', '')) }}</textarea>
+                    <textarea id="rollback_plan" name="rollback_plan" rows="4" required>{{ page.form_values.get('rollback_plan', page.remediation_plan.get('rollback_plan', '')) }}</textarea>
                     <p class="field-help">Validation checks concepts—inventory scope, BIND recursion, configuration path, service action, and recovery—not exact YAML formatting.</p>
                     <button class="button" type="submit">Validate Remediation Plan concepts</button>
                 </form>
                 {% else %}
                 <div class="draft-review">
                     <h3>Validated Remediation Plan</h3>
-                    <p><strong>Inventory</strong></p><pre><code>{{ workflow.remediation_plan.inventory }}</code></pre>
-                    <p><strong>Ansible playbook</strong></p><pre><code>{{ workflow.remediation_plan.remediation }}</code></pre>
-                    <p><strong>Rollback Plan</strong></p><p>{{ workflow.remediation_plan.rollback_plan }}</p>
+                    <p><strong>Inventory</strong></p><pre><code>{{ page.remediation_plan.inventory }}</code></pre>
+                    <p><strong>Ansible playbook</strong></p><pre><code>{{ page.remediation_plan.remediation }}</code></pre>
+                    <p><strong>Rollback Plan</strong></p><p>{{ page.remediation_plan.rollback_plan }}</p>
                 </div>
                 {% endif %}
                 {% endif %}
             </section>
             {% endif %}
 
-            {% if workflow.stage in ['review', 'approve', 'apply', 'verify', 'conclude', 'recover', 'verify-restored', 'complete-ready', 'recovered-ready', 'complete', 'complete-recovered'] %}
+            {% if page.sections.review %}
             <section class="workflow-panel">
                 <p class="eyebrow">04 · Impact, rollback, and approval</p>
                 <h2>Review before changing the lab</h2>
@@ -137,13 +136,13 @@
                     <li><strong>Intended change:</strong> set <code>recursion no;</code> and reload bind9.</li>
                     <li><strong>Predicted impact:</strong> authoritative local DNS remains available; recursive service is refused.</li>
                     <li><strong>What could break:</strong> clients incorrectly depending on this server for recursive lookup.</li>
-                    <li><strong>Rollback:</strong> {{ workflow.remediation_plan.rollback_plan }}</li>
+                    <li><strong>Rollback:</strong> {{ page.remediation_plan.rollback_plan }}</li>
                 </ul>
-                {% if workflow.stage == 'review' %}
-                <form method="post" action="{{ url_for('bind_remediation_action') }}"><input type="hidden" name="action" value="review"><button class="button" type="submit">I reviewed impact and rollback</button></form>
-                {% elif workflow.stage == 'approve' %}
+                {% if page.actions.review %}
+                <form method="post" action="{{ url_for('bind_remediation_action') }}"><input type="hidden" name="action" value="{{ page.actions.review.token }}"><button class="button" type="submit">I reviewed impact and rollback</button></form>
+                {% elif page.actions.approve %}
                 <form method="post" action="{{ url_for('bind_remediation_action') }}" class="workflow-form">
-                    <input type="hidden" name="action" value="approve">
+                    <input type="hidden" name="action" value="{{ page.actions.approve.token }}">
                     <label><input type="checkbox" name="confirmation" value="local-lab" required> I approve only this controlled local lab remediation.</label>
                     <button class="button" type="submit">Approve local lab change</button>
                 </form>
@@ -151,43 +150,43 @@
             </section>
             {% endif %}
 
-            {% if workflow.approved %}
+            {% if page.sections.apply %}
             <section class="workflow-panel">
                 <p class="eyebrow">05 · Registered execution</p>
                 <h2>Apply the reviewed remediation</h2>
-                <p><code>{{ apply_command }}</code></p>
+                <p><code>{{ page.commands.apply }}</code></p>
                 <p><strong>Purpose:</strong> use the validated inventory to run the registered BIND remediation playbook inside the local lab.</p>
-                {% if not workflow.apply_output %}
+                {% if page.actions.apply %}
                 <p><strong>Status:</strong> Remediation not applied.</p>
                 <form method="post" action="{{ url_for('bind_remediation_action') }}">
-                    <input type="hidden" name="action" value="apply">
+                    <input type="hidden" name="action" value="{{ page.actions.apply.token }}">
                     <label for="apply-command">Choose the apply command</label>
-                    <select id="apply-command" name="command"><option value="">Choose</option><option value="{{ apply_command }}">{{ apply_command }}</option><option value="ansible all -m shell">ansible all -m shell</option></select>
+                    <select id="apply-command" name="command"><option value="">Choose</option><option value="{{ page.commands.apply }}">{{ page.commands.apply }}</option><option value="ansible all -m shell">ansible all -m shell</option></select>
                     <button class="button" type="submit">Run registered remediation</button>
                 </form>
-                {% else %}<pre><code>{{ workflow.apply_output }}</code></pre>{% endif %}
+                {% else %}<pre><code>{{ page.apply_output }}</code></pre>{% endif %}
             </section>
             {% endif %}
 
-            {% if workflow.apply_output %}
+            {% if page.sections.verify %}
             <section class="workflow-panel">
                 <p class="eyebrow">06 · Verify behavior, not playbook status</p>
                 <h2>Read expected and observed DNS evidence</h2>
-                {% for check in workflow.checks %}
+                {% for check in page.checks %}
                 <article class="verification-result {{ 'passed' if check.passed else 'failed' }}">
                     <h3>{{ check.name }} {{ 'passed' if check.passed else 'failed' }}</h3>
                     <dl><dt>Command</dt><dd><code>{{ check.command }}</code></dd><dt>Expected evidence</dt><dd>{{ check.expected }}</dd><dt>Observed evidence</dt><dd>{{ check.observed }}</dd></dl>
                 </article>
                 {% endfor %}
-                {% if not workflow.checks %}
-                <form method="post" action="{{ url_for('bind_remediation_action') }}"><input type="hidden" name="action" value="verify-resolution"><input type="hidden" name="command" value="{{ resolution_command }}"><p><code>{{ resolution_command }}</code></p><button class="button" type="submit">Run normal DNS resolution check</button></form>
-                {% elif workflow.checks|length == 1 %}
-                <form method="post" action="{{ url_for('bind_remediation_action') }}"><input type="hidden" name="action" value="verify-recursion"><input type="hidden" name="command" value="{{ recursion_command }}"><p><code>{{ recursion_command }}</code></p><button class="button" type="submit">Run recursion-specific check</button></form>
-                {% elif not workflow.conclusion %}
+                {% if page.actions['verify-resolution'] %}
+                <form method="post" action="{{ url_for('bind_remediation_action') }}"><input type="hidden" name="action" value="{{ page.actions['verify-resolution'].token }}"><input type="hidden" name="command" value="{{ page.commands['verify-resolution'] }}"><p><code>{{ page.commands['verify-resolution'] }}</code></p><button class="button" type="submit">Run normal DNS resolution check</button></form>
+                {% elif page.actions['verify-recursion'] %}
+                <form method="post" action="{{ url_for('bind_remediation_action') }}"><input type="hidden" name="action" value="{{ page.actions['verify-recursion'].token }}"><input type="hidden" name="command" value="{{ page.commands['verify-recursion'] }}"><p><code>{{ page.commands['verify-recursion'] }}</code></p><button class="button" type="submit">Run recursion-specific check</button></form>
+                {% elif page.actions.conclude %}
                 <form method="post" action="{{ url_for('bind_remediation_action') }}" class="workflow-form">
-                    <input type="hidden" name="action" value="conclude">
+                    <input type="hidden" name="action" value="{{ page.actions.conclude.token }}">
                     <label for="interpretation">Your interpretation of both checks</label>
-                    <textarea id="interpretation" name="interpretation" rows="4" required>{{ form_values.get('interpretation', '') }}</textarea>
+                    <textarea id="interpretation" name="interpretation" rows="4" required>{{ page.form_values.get('interpretation', '') }}</textarea>
                     <p class="field-help">Explain what the normal resolution answer and recursion response together say about service health and the Risk Finding.</p>
                     <div class="conclusion-actions"><button class="button" name="conclusion" value="pass" type="submit">Conclude pass</button><button name="conclusion" value="fail" type="submit">Conclude fail and recover</button></div>
                 </form>
@@ -195,33 +194,33 @@
             </section>
             {% endif %}
 
-            {% if workflow.stage in ['recover', 'verify-restored', 'recovered-ready', 'complete-recovered'] %}
+            {% if page.sections.recovery %}
             <section class="workflow-panel recovery-panel">
                 <p class="eyebrow">07 · Recovery</p><h2>Restore and prove the prior state</h2>
-                {% if not workflow.rollback_output %}
-                <p><code>{{ rollback_command }}</code></p><p><strong>Purpose:</strong> restore the saved BIND configuration and reload bind9 in the controlled lab.</p>
-                <form method="post" action="{{ url_for('bind_remediation_action') }}"><input type="hidden" name="action" value="rollback"><select name="command"><option value="">Choose rollback command</option><option value="{{ rollback_command }}">{{ rollback_command }}</option><option value="ansible-playbook unsafe.yml">ansible-playbook unsafe.yml</option></select><button class="button" type="submit">Run registered rollback</button></form>
-                {% else %}<pre><code>{{ workflow.rollback_output }}</code></pre>{% endif %}
-                {% if workflow.rollback_output and (not workflow.restored_check or not workflow.restored_check.passed) %}
-                <form method="post" action="{{ url_for('bind_remediation_action') }}"><input type="hidden" name="action" value="verify-restored"><input type="hidden" name="command" value="{{ restore_command }}"><p><code>{{ restore_command }}</code></p><button class="button" type="submit">Verify restored state</button></form>
+                {% if page.actions.rollback %}
+                <p><code>{{ page.commands.rollback }}</code></p><p><strong>Purpose:</strong> restore the saved BIND configuration and reload bind9 in the controlled local lab.</p>
+                <form method="post" action="{{ url_for('bind_remediation_action') }}"><input type="hidden" name="action" value="{{ page.actions.rollback.token }}"><select name="command"><option value="">Choose rollback command</option><option value="{{ page.commands.rollback }}">{{ page.commands.rollback }}</option><option value="ansible-playbook unsafe.yml">ansible-playbook unsafe.yml</option></select><button class="button" type="submit">Run registered rollback</button></form>
+                {% else %}<pre><code>{{ page.rollback_output }}</code></pre>{% endif %}
+                {% if page.actions['verify-restored'] %}
+                <form method="post" action="{{ url_for('bind_remediation_action') }}"><input type="hidden" name="action" value="{{ page.actions['verify-restored'].token }}"><input type="hidden" name="command" value="{{ page.commands['verify-restored'] }}"><p><code>{{ page.commands['verify-restored'] }}</code></p><button class="button" type="submit">Verify restored state</button></form>
                 {% endif %}
-                {% if workflow.restored_check %}
-                <p class="{{ 'status-good' if workflow.restored_check.passed else 'status-bad' }}"><strong>{{ workflow.restored_check.name }} {{ 'passed' if workflow.restored_check.passed else 'failed' }}:</strong> {{ workflow.restored_check.observed }}</p>
+                {% if page.restored_check %}
+                <p class="{{ 'status-good' if page.restored_check.passed else 'status-bad' }}"><strong>{{ page.restored_check.name }} {{ 'passed' if page.restored_check.passed else 'failed' }}:</strong> {{ page.restored_check.observed }}</p>
                 {% endif %}
             </section>
             {% endif %}
 
-            {% if workflow.stage in ['complete-ready', 'recovered-ready'] %}
-            <section class="workflow-panel"><h2>Close the Change-Risk Review</h2><form method="post" action="{{ url_for('bind_remediation_action') }}"><input type="hidden" name="action" value="complete"><button class="button" type="submit">Complete review</button></form></section>
-            {% elif workflow.stage in ['complete', 'complete-recovered'] %}
-            <section class="workflow-panel completion"><p class="eyebrow">Review decision</p><h2>{{ 'Change-Risk Review complete after recovery' if workflow.stage == 'complete-recovered' else 'Change-Risk Review complete' }}</h2><p>This result applies only to the controlled local lab and grants no production approval.</p></section>
+            {% if page.sections.close %}
+            <section class="workflow-panel"><h2>Close the Change-Risk Review</h2><form method="post" action="{{ url_for('bind_remediation_action') }}"><input type="hidden" name="action" value="{{ page.actions.complete.token }}"><button class="button" type="submit">Complete review</button></form></section>
+            {% elif page.sections.completion %}
+            <section class="workflow-panel completion"><p class="eyebrow">Review decision</p><h2>{{ page.completion_title }}</h2><p>This result applies only to the controlled local lab and grants no production approval.</p></section>
             {% endif %}
         </div>
 
         <aside class="audit-panel">
             <p class="eyebrow">Audit Trail</p><h2>What happened</h2>
-            {% if workflow.audit_trail %}<ol>{% for event in workflow.audit_trail %}<li>{{ event }}</li>{% endfor %}</ol>{% else %}<p>No lab actions have occurred.</p>{% endif %}
-            <form method="post" action="{{ url_for('bind_remediation_action') }}"><input type="hidden" name="action" value="reset"><button class="button" type="submit">Reset local demonstration</button></form>
+            {% if page.audit_trail %}<ol>{% for event in page.audit_trail %}<li>{{ event }}</li>{% endfor %}</ol>{% else %}<p>No lab actions have occurred.</p>{% endif %}
+            <form method="post" action="{{ url_for('bind_remediation_action') }}"><input type="hidden" name="action" value="{{ page.actions.reset.token }}"><button class="button" type="submit">Reset local demonstration</button></form>
         </aside>
     </div>
 </div>

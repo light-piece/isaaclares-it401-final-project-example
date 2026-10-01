@@ -6,16 +6,10 @@ from flask import abort, redirect, render_template, request, session, url_for
 
 from models import ITChange
 from services.bind_remediation_workflow import (
-    APPLY_COMMAND,
-    RECURSION_COMMAND,
-    RESOLUTION_COMMAND,
-    RESTORE_COMMAND,
-    ROLLBACK_COMMAND,
     BindRemediationWorkflow,
     DeterministicAnsibleExecutionAdapter,
     DeterministicDnsVerificationAdapter,
     DeterministicLabInspectionAdapter,
-    WorkflowError,
 )
 from services.cisa_kev_service import CisaKevService, CisaKevSourceError
 from services.nvd_service import (
@@ -41,21 +35,8 @@ def register_routes(app):
         ),
     )
 
-    def render_bind_workflow(state, error=None, status_code=200, form_values=None):
-        return (
-            render_template(
-                "bind_remediation.html",
-                workflow=state,
-                error=error,
-                form_values=form_values or {},
-                apply_command=APPLY_COMMAND,
-                rollback_command=ROLLBACK_COMMAND,
-                resolution_command=RESOLUTION_COMMAND,
-                recursion_command=RECURSION_COMMAND,
-                restore_command=RESTORE_COMMAND,
-            ),
-            status_code,
-        )
+    def render_bind_workflow(page, status_code=200):
+        return render_template("bind_remediation.html", page=page), status_code
 
     @app.route("/")
     def index():
@@ -101,27 +82,19 @@ def register_routes(app):
     @app.get("/bind-remediation")
     def bind_remediation():
         workflow = app.extensions["bind_remediation_workflow"]
-        state = session.get("bind_remediation") or workflow.initial_state()
-        return render_bind_workflow(state)
+        page = workflow.open(session.get("bind_remediation"))
+        session["bind_remediation"] = page.saved_review
+        return render_bind_workflow(page)
 
     @app.post("/bind-remediation/actions")
     def bind_remediation_action():
         workflow = app.extensions["bind_remediation_workflow"]
-        state = session.get("bind_remediation") or workflow.initial_state()
-        try:
-            state = workflow.transition(
-                state, request.form.get("action", ""), request.form
-            )
-        except WorkflowError as exc:
-            return render_bind_workflow(
-                state,
-                error=exc.message,
-                status_code=exc.status_code,
-                form_values=request.form,
-            )
-        session["bind_remediation"] = state
+        result = workflow.submit(session.get("bind_remediation"), request.form)
+        session["bind_remediation"] = result.saved_review
         session.modified = True
-        return redirect(url_for("bind_remediation"))
+        if not result.accepted:
+            return render_bind_workflow(result.page, result.status_code)
+        return redirect(url_for("bind_remediation"), code=result.status_code)
 
     @app.route("/prototype/external-intelligence")
     def external_intelligence_prototype():

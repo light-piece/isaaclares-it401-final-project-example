@@ -1,99 +1,52 @@
+import base64
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import hashlib
+import hmac
+import json
+import secrets
 
 
-APPLY_COMMAND = "ansible-playbook -i inventory.ini remediate-bind.yml"
-ROLLBACK_COMMAND = "ansible-playbook -i inventory.ini rollback-bind.yml"
-RESOLUTION_COMMAND = "dig @bind-lab training.example A"
-RECURSION_COMMAND = "dig @bind-lab example.org A +recurse"
-RESTORE_COMMAND = RECURSION_COMMAND
+_STATE_VERSION = 1
+_APPLY_COMMAND = "ansible-playbook -i inventory.ini remediate-bind.yml"
+_ROLLBACK_COMMAND = "ansible-playbook -i inventory.ini rollback-bind.yml"
+_RESOLUTION_COMMAND = "dig @bind-lab training.example A"
+_RECURSION_COMMAND = "dig @bind-lab example.org A +recurse"
+_RESTORE_COMMAND = _RECURSION_COMMAND
 
 
-class WorkflowError(Exception):
-    def __init__(self, message, status_code=409):
-        super().__init__(message)
-        self.message = message
-        self.status_code = status_code
+class ExpectedAdapterFailure(Exception):
+    """An expected local-adapter availability or execution failure."""
 
 
 class DeterministicLabInspectionAdapter:
-    """Local demonstration adapter with the same shape as a future Docker adapter."""
-
     def start(self):
-        return {
-            "systems": [
-                {
-                    "name": "bind-lab",
-                    "role": "Affected System · BIND DNS server",
-                    "address": "172.28.0.2:53/udp",
-                },
-                {
-                    "name": "dns-client",
-                    "role": "DNS verification client",
-                    "address": "172.28.0.3",
-                },
-            ],
-            "summary": "Controlled deterministic local lab is ready.",
-        }
+        return {"systems": [
+            {"name": "bind-lab", "role": "Affected System · BIND DNS server", "address": "172.28.0.2:53/udp"},
+            {"name": "dns-client", "role": "DNS verification client", "address": "172.28.0.3"},
+        ], "summary": "Controlled deterministic local lab is ready."}
 
     def inspect(self):
         return {
             "source_facts": [
-                {
-                    "source": "ISC BIND 9 Configuration Reference",
-                    "fact": "allow-recursion defines which clients may perform recursive queries.",
-                    "url": "https://bind9.readthedocs.io/en/v9.21.12/reference.html#namedconf-statement-allow-recursion",
-                },
-                {
-                    "source": "ISC BIND Best Practices — Recursive",
-                    "fact": "Recursive service should be restricted to known, authorized clients because open resolvers can be abused in reflection attacks.",
-                    "url": "https://kb.isc.org/docs/bind-best-practices-recursive",
-                },
+                {"source": "ISC BIND 9 Configuration Reference", "fact": "allow-recursion defines which clients may perform recursive queries.", "url": "https://bind9.readthedocs.io/en/v9.21.12/reference.html#namedconf-statement-allow-recursion"},
+                {"source": "ISC BIND Best Practices — Recursive", "fact": "Recursive service should be restricted to known, authorized clients because open resolvers can be abused in reflection attacks.", "url": "https://kb.isc.org/docs/bind-best-practices-recursive"},
             ],
             "local_facts": [
-                {
-                    "name": "BIND configuration",
-                    "kind": "Local-system fact",
-                    "command": "named-checkconf -p /etc/bind/named.conf",
-                    "observed": "options { recursion yes; allow-recursion { any; }; };",
-                    "meaning": "The running configuration permits recursion for any client.",
-                },
-                {
-                    "name": "Container configuration",
-                    "kind": "Local-system fact",
-                    "command": "docker compose ps bind-lab",
-                    "observed": "bind-lab  0.0.0.0:5353->53/udp  running",
-                    "meaning": "The lab publishes the DNS service to the host lab boundary.",
-                },
-                {
-                    "name": "DNS client observation",
-                    "kind": "Local-system fact",
-                    "command": "dig @bind-lab example.org A +recurse",
-                    "observed": (
-                        "status: NOERROR, flags: qr rd ra; "
-                        "ANSWER: 93.184.216.34"
-                    ),
-                    "meaning": "A client can obtain a recursive answer from the lab server.",
-                },
+                {"name": "BIND configuration", "kind": "Local-system fact", "command": "named-checkconf -p /etc/bind/named.conf", "observed": "options { recursion yes; allow-recursion { any; }; };", "meaning": "The running configuration permits recursion for any client."},
+                {"name": "Container configuration", "kind": "Local-system fact", "command": "docker compose ps bind-lab", "observed": "bind-lab  0.0.0.0:5353->53/udp  running", "meaning": "The lab publishes the DNS service to the host lab boundary."},
+                {"name": "DNS client observation", "kind": "Local-system fact", "command": _RECURSION_COMMAND, "observed": "status: NOERROR, flags: qr rd ra; ANSWER: 93.184.216.34", "meaning": "A client can obtain a recursive answer from the lab server."},
             ],
         }
 
 
 class DeterministicAnsibleExecutionAdapter:
-    """Executes only named local-lab operations; it never invokes a shell."""
-
     def apply(self):
-        return (
-            "PLAY RECAP bind-lab : ok=3 changed=2 unreachable=0 failed=0 — "
-            "recursion restricted and bind9 reloaded"
-        )
+        return "PLAY RECAP bind-lab : ok=3 changed=2 unreachable=0 failed=0 — recursion restricted and bind9 reloaded"
 
     def rollback(self):
-        return (
-            "PLAY RECAP bind-lab : ok=3 changed=2 unreachable=0 failed=0 — "
-            "saved BIND configuration restored and bind9 reloaded"
-        )
+        return "PLAY RECAP bind-lab : ok=3 changed=2 unreachable=0 failed=0 — saved BIND configuration restored and bind9 reloaded"
 
 
 class DeterministicDnsVerificationAdapter:
@@ -102,361 +55,302 @@ class DeterministicDnsVerificationAdapter:
 
     def verify_resolution(self):
         passed = self._outcomes_provider().get("resolution", True)
-        return {
-            "name": "Resolution check",
-            "command": RESOLUTION_COMMAND,
-            "expected": "training.example resolves to 192.0.2.53",
-            "observed": (
-                "status: NOERROR; ANSWER: training.example. 300 IN A 192.0.2.53"
-                if passed
-                else "status: SERVFAIL; ANSWER: 0"
-            ),
-            "passed": passed,
-        }
+        return {"name": "Resolution check", "command": _RESOLUTION_COMMAND, "expected": "training.example resolves to 192.0.2.53", "observed": "status: NOERROR; ANSWER: training.example. 300 IN A 192.0.2.53" if passed else "status: SERVFAIL; ANSWER: 0", "passed": passed}
 
     def verify_recursion(self):
         passed = self._outcomes_provider().get("recursion", True)
-        return {
-            "name": "Recursion check",
-            "command": RECURSION_COMMAND,
-            "expected": "The response refuses recursion and does not include an answer.",
-            "observed": (
-                "status: REFUSED; recursion requested but not available"
-                if passed
-                else "status: NOERROR; flags: qr rd ra; ANSWER: 93.184.216.34"
-            ),
-            "passed": passed,
-        }
+        return {"name": "Recursion check", "command": _RECURSION_COMMAND, "expected": "The response refuses recursion and does not include an answer.", "observed": "status: REFUSED; recursion requested but not available" if passed else "status: NOERROR; flags: qr rd ra; ANSWER: 93.184.216.34", "passed": passed}
 
     def verify_restored(self):
         passed = self._outcomes_provider().get("restored", True)
-        return {
-            "name": "Restored-state verification",
-            "command": RESTORE_COMMAND,
-            "expected": "The previous recursive behavior is restored in the lab.",
-            "observed": (
-                "status: NOERROR; flags: qr rd ra; previous recursive behavior is restored"
-                if passed
-                else "status: SERVFAIL; restored behavior was not observed"
-            ),
-            "passed": passed,
-        }
+        return {"name": "Restored-state verification", "command": _RESTORE_COMMAND, "expected": "The previous recursive behavior is restored in the lab.", "observed": "status: NOERROR; flags: qr rd ra; previous recursive behavior is restored" if passed else "status: SERVFAIL; restored behavior was not observed", "passed": passed}
 
 
-@dataclass
+@dataclass(frozen=True)
+class BindReviewPage:
+    saved_review: dict
+    notice: str
+    error: str | None
+    form_values: dict
+    progress: list
+    actions: dict
+    commands: dict
+    sections: dict
+    lab: dict | None
+    source_facts: list
+    evidence: list
+    finding: str | None
+    explanation: str
+    remediation_plan: dict
+    approved: bool
+    apply_output: str
+    checks: list
+    conclusion: str | None
+    verification_interpretation: str
+    rollback_output: str
+    restored_check: dict | None
+    audit_trail: list
+    completion_title: str | None
+
+
+@dataclass(frozen=True)
+class SubmissionResult:
+    page: BindReviewPage
+    accepted: bool
+    status_code: int
+
+    @property
+    def saved_review(self):
+        return self.page.saved_review
+
+
+class _ExpectedRejection(Exception):
+    def __init__(self, message, status_code):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+
 class BindRemediationWorkflow:
-    inspection: object
-    ansible: object
-    verification: object
+    """Authority for sequencing, policy, recovery, and presentation of a BIND review."""
+
+    def __init__(self, inspection, ansible, verification, token_secret=None):
+        self._inspection = inspection
+        self._ansible = ansible
+        self._verification = verification
+        self._token_secret = token_secret or secrets.token_bytes(32)
+
+    def open(self, saved_review):
+        return self._project(self._normalize(saved_review))
+
+    def submit(self, saved_review, submitted_fields):
+        state = self._normalize(saved_review)
+        fields = dict(submitted_fields or {})
+        submitted_token = fields.get("action")
+        if not isinstance(submitted_token, str) or not submitted_token:
+            return self._rejected(state, "Choose a registered workflow action.", 400, fields)
+        action_name = next((name for name in self._available_action_names(state) if hmac.compare_digest(submitted_token, self._token(state, name))), None)
+        if action_name is None:
+            status = 409 if self._looks_like_token(submitted_token) else 400
+            message = "That action is stale or unavailable. Use a control from the current review." if status == 409 else "Choose a registered workflow action."
+            return self._rejected(state, message, status, fields)
+        next_state = deepcopy(state)
+        try:
+            if action_name == "reset":
+                next_state = self._fresh_state()
+            else:
+                getattr(self, f"_do_{action_name.replace('-', '_')}")(next_state, fields)
+                next_state["revision"] += 1
+        except _ExpectedRejection as exc:
+            return self._rejected(state, exc.message, exc.status_code, fields)
+        return SubmissionResult(self._project(next_state), True, 303)
+
+    def _fresh_state(self):
+        return {"version": _STATE_VERSION, "nonce": secrets.token_urlsafe(18), "revision": 0, "phase": "setup", "lab": None, "source_facts": [], "evidence": [], "finding": None, "explanation": "", "remediation_plan": {}, "approved": False, "apply_output": "", "checks": [], "verification_interpretation": "", "conclusion": None, "rollback_output": "", "restored_check": None, "notice": "Start the controlled local lab to begin.", "audit_trail": []}
+
+    def _normalize(self, saved_review):
+        if not isinstance(saved_review, dict):
+            return self._fresh_state()
+        required = {"version", "nonce", "revision", "phase", "lab", "source_facts", "evidence", "finding", "explanation", "remediation_plan", "approved", "apply_output", "checks", "verification_interpretation", "conclusion", "rollback_output", "restored_check", "notice", "audit_trail"}
+        valid_phases = {"setup", "inspect", "identify", "explain", "build", "review", "approve", "apply", "verify", "conclude", "recover", "verify-restored", "complete-ready", "recovered-ready", "complete", "complete-recovered"}
+        scalar_types = {
+            "explanation": str,
+            "approved": bool,
+            "apply_output": str,
+            "verification_interpretation": str,
+            "rollback_output": str,
+            "notice": str,
+        }
+        collection_types = {
+            "source_facts": list,
+            "evidence": list,
+            "remediation_plan": dict,
+            "checks": list,
+            "audit_trail": list,
+        }
+        optional_types = {"lab": dict, "finding": str, "conclusion": str, "restored_check": dict}
+        invalid_shape = (
+            set(saved_review) != required
+            or saved_review.get("version") != _STATE_VERSION
+            or not isinstance(saved_review.get("nonce"), str)
+            or not saved_review.get("nonce")
+            or not isinstance(saved_review.get("revision"), int)
+            or isinstance(saved_review.get("revision"), bool)
+            or saved_review.get("revision") < 0
+            or saved_review.get("phase") not in valid_phases
+            or any(not isinstance(saved_review[key], value_type) for key, value_type in scalar_types.items())
+            or any(not isinstance(saved_review[key], value_type) for key, value_type in collection_types.items())
+            or any(saved_review[key] is not None and not isinstance(saved_review[key], value_type) for key, value_type in optional_types.items())
+            or not all(isinstance(event, str) for event in saved_review["audit_trail"])
+        )
+        if invalid_shape:
+            return self._fresh_state()
+        try:
+            json.dumps(saved_review)
+        except (TypeError, ValueError):
+            return self._fresh_state()
+        return deepcopy(saved_review)
+
+    def _available_action_names(self, state):
+        actions = {"setup": ("start",), "inspect": ("inspect",), "identify": ("identify",), "explain": ("explain",), "build": ("draft",), "review": ("review",), "approve": ("approve",), "apply": ("apply",), "verify": ("verify-resolution" if not state["checks"] else "verify-recursion",), "conclude": ("conclude",), "recover": ("rollback",), "verify-restored": ("verify-restored",), "complete-ready": ("complete",), "recovered-ready": ("complete",), "complete": (), "complete-recovered": ()}
+        return (*actions[state["phase"]], "reset")
+
+    def _token(self, state, action_name):
+        payload = f'{state["nonce"]}:{state["revision"]}:{action_name}'.encode()
+        encoded = base64.urlsafe_b64encode(payload).decode().rstrip("=")
+        signature = hmac.new(self._token_secret, payload, hashlib.sha256).hexdigest()[:24]
+        return f"br1.{encoded}.{signature}"
 
     @staticmethod
-    def initial_state():
-        return {
-            "stage": "setup",
-            "lab": None,
-            "source_facts": [],
-            "evidence": [],
-            "finding": None,
-            "explanation": "",
-            "remediation_plan": {},
-            "plan_feedback": [],
-            "approved": False,
-            "apply_output": "",
-            "checks": [],
-            "verification_interpretation": "",
-            "conclusion": None,
-            "rollback_output": "",
-            "restored_check": None,
-            "notice": "Start the controlled local lab to begin.",
-            "audit_trail": [],
-        }
+    def _looks_like_token(value):
+        parts = value.split(".")
+        return len(parts) == 3 and parts[0] == "br1" and all(parts[1:])
 
-    def transition(self, current_state, action, values):
-        state = deepcopy(current_state or self.initial_state())
-        handlers = {
-            "start": self._start,
-            "inspect": self._inspect,
-            "identify": self._identify,
-            "explain": self._explain,
-            "draft": self._submit_remediation_plan,
-            "review": self._review,
-            "approve": self._approve,
-            "apply": self._apply,
-            "verify-resolution": self._verify_resolution,
-            "verify-recursion": self._verify_recursion,
-            "conclude": self._conclude,
-            "rollback": self._rollback,
-            "verify-restored": self._verify_restored,
-            "complete": self._complete,
-            "reset": self._reset,
-        }
-        if action not in handlers:
-            raise WorkflowError("Choose a registered workflow action.", 400)
-        return handlers[action](state, values)
+    def _project(self, state, error=None, form_values=None):
+        phase = state["phase"]
+        rank = {"setup": 0, "inspect": 1, "identify": 1, "explain": 1, "build": 2, "review": 3, "approve": 3, "apply": 4, "verify": 5, "conclude": 5, "complete-ready": 5, "recover": 6, "verify-restored": 6, "recovered-ready": 6, "complete": 7, "complete-recovered": 7}
+        labels = ("Setup", "Inspect", "Build", "Review", "Apply", "Verify", "Recover", "Complete")
+        commands = {"apply": _APPLY_COMMAND, "verify-resolution": _RESOLUTION_COMMAND, "verify-recursion": _RECURSION_COMMAND, "rollback": _ROLLBACK_COMMAND, "verify-restored": _RESTORE_COMMAND}
+        actions = {}
+        for name in self._available_action_names(state):
+            actions[name] = {"token": self._token(state, name)}
+            if name in commands:
+                actions[name]["command"] = commands[name]
+        sections = {"evidence": bool(state["evidence"]), "plan": bool(state["finding"]), "draft_form": phase == "build", "review": rank[phase] >= 3, "apply": state["approved"], "verify": bool(state["apply_output"]), "recovery": phase in {"recover", "verify-restored", "recovered-ready", "complete-recovered"}, "close": phase in {"complete-ready", "recovered-ready"}, "completion": phase in {"complete", "complete-recovered"}}
+        completion_title = "Change-Risk Review complete" if phase == "complete" else "Change-Risk Review complete after recovery" if phase == "complete-recovered" else None
+        safe_keys = {"finding", "explanation", "inventory", "remediation", "rollback_plan", "confirmation", "interpretation", "conclusion"}
+        safe_values = {key: str(value) for key, value in (form_values or {}).items() if key in safe_keys}
+        return BindReviewPage(deepcopy(state), state["notice"], error, safe_values, [{"label": label, "current": index == rank[phase]} for index, label in enumerate(labels)], actions, commands, sections, state["lab"], state["source_facts"], state["evidence"], state["finding"], state["explanation"], state["remediation_plan"], state["approved"], state["apply_output"], state["checks"], state["conclusion"], state["verification_interpretation"], state["rollback_output"], state["restored_check"], state["audit_trail"], completion_title)
 
-    def _record(self, state, event):
-        timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-        state["audit_trail"].append(f"{timestamp} — {event}")
+    def _rejected(self, state, message, status_code, fields):
+        return SubmissionResult(self._project(state, error=message, form_values=fields), False, status_code)
 
-    def _require(self, condition, message):
-        if not condition:
-            raise WorkflowError(message)
+    @staticmethod
+    def _record(state, event):
+        state["audit_trail"].append(f'{datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")} — {event}')
+
+    @staticmethod
+    def _reject(message, status_code=409):
+        raise _ExpectedRejection(message, status_code)
 
     def _adapter_call(self, operation):
         try:
             return operation()
-        except Exception as exc:
-            raise WorkflowError(
-                "The workflow adapter could not complete that action. No workflow "
-                "gate was advanced; review the local service and try again.",
-                503,
-            ) from exc
+        except ExpectedAdapterFailure as exc:
+            raise _ExpectedRejection("The workflow adapter could not complete that action. No workflow gate was advanced; review the local service and try again.", 503) from exc
 
-    def _start(self, state, _values):
-        self._require(state["stage"] == "setup", "The local lab has already been started.")
-        state["lab"] = self._adapter_call(self.inspection.start)
-        state["stage"] = "inspect"
+    def _do_start(self, state, _fields):
+        state["lab"] = self._adapter_call(self._inspection.start)
+        state["phase"] = "inspect"
         state["notice"] = "Local BIND lab ready. Inspect evidence before identifying a Risk Finding."
         self._record(state, "Controlled local BIND lab started")
-        return state
 
-    def _inspect(self, state, _values):
-        self._require(
-            state["stage"] == "inspect",
-            "Start the controlled local lab before inspection.",
-        )
-        inspection = self._adapter_call(self.inspection.inspect)
-        state["source_facts"] = inspection["source_facts"]
-        state["evidence"] = inspection["local_facts"]
-        state["stage"] = "identify"
+    def _do_inspect(self, state, _fields):
+        inspection = self._adapter_call(self._inspection.inspect)
+        state["source_facts"], state["evidence"] = inspection["source_facts"], inspection["local_facts"]
+        state["phase"] = "identify"
         state["notice"] = "Evidence inspected. Identify the Risk Finding supported by all three artifacts."
         self._record(state, "BIND configuration, container context, and DNS behavior inspected")
-        return state
 
-    def _identify(self, state, values):
-        self._require(
-            state["stage"] == "identify" and state["evidence"],
-            "Inspect the evidence before identifying a Risk Finding.",
-        )
-        if values.get("finding") != "unrestricted-recursion":
-            raise WorkflowError(
-                "That interpretation is not supported by all observed artifacts. Compare the "
-                "recursion setting with the DNS client output.",
-                422,
-            )
-        state["finding"] = "Unrestricted DNS recursion"
-        state["stage"] = "explain"
-        state["notice"] = (
-            "Risk Finding identified: unrestricted recursion. Explain the consequence "
-            "before drafting a Mitigation."
-        )
+    def _do_identify(self, state, fields):
+        if fields.get("finding") != "unrestricted-recursion":
+            self._reject("That interpretation is not supported by all observed artifacts. Compare the recursion setting with the DNS client output.", 422)
+        state["finding"], state["phase"] = "Unrestricted DNS recursion", "explain"
+        state["notice"] = "Risk Finding identified: unrestricted recursion. Explain the consequence before drafting a Mitigation."
         self._record(state, "Risk Finding identified as unrestricted DNS recursion")
-        return state
 
-    def _explain(self, state, values):
-        self._require(
-            state["stage"] == "explain" and state["finding"],
-            "Identify the Risk Finding before explaining it.",
-        )
-        explanation = values.get("explanation", "").strip()
+    def _do_explain(self, state, fields):
+        explanation = str(fields.get("explanation", "")).strip()
         lowered = explanation.lower()
-        concepts = (
-            any(word in lowered for word in ("unintended", "unauthorized", "any client")),
-            any(word in lowered for word in ("abuse", "amplification", "capacity", "resource")),
-            "recurs" in lowered,
-        )
-        if not all(concepts):
-            raise WorkflowError(
-                "Explain that unrestricted recursion serves unintended clients and can be "
-                "abused or consume capacity. Connect that consequence to recursive lookups.",
-                422,
-            )
-        state["explanation"] = explanation
-        state["stage"] = "build"
-        state["notice"] = (
-            "Consequence explained. Manually write the inventory, Remediation Plan, "
-            "and Rollback Plan."
-        )
+        if not (any(word in lowered for word in ("unintended", "unauthorized", "any client")) and any(word in lowered for word in ("abuse", "amplification", "capacity", "resource")) and "recurs" in lowered):
+            self._reject("Explain that unrestricted recursion serves unintended clients and can be abused or consume capacity. Connect that consequence to recursive lookups.", 422)
+        state["explanation"], state["phase"] = explanation, "build"
+        state["notice"] = "Consequence explained. Manually write the inventory, Remediation Plan, and Rollback Plan."
         self._record(state, "Operator explained the consequence of unrestricted recursion")
-        return state
 
-    def _submit_remediation_plan(self, state, values):
-        self._require(
-            state["stage"] == "build" and state["explanation"],
-            "Explain why the Risk Finding matters before drafting a Remediation Plan.",
-        )
-        remediation_plan = {
-            "inventory": values.get("inventory", "").strip(),
-            "remediation": values.get("remediation", "").strip(),
-            "rollback_plan": values.get("rollback_plan", "").strip(),
-        }
-        inventory = remediation_plan["inventory"].lower()
-        remediation = remediation_plan["remediation"].lower()
-        feedback = []
-        if "[dns]" not in inventory:
-            feedback.append("Add an inventory group named dns so the bounded playbook has an explicit Affected System.")
-        if not any(host in inventory for host in ("bind-lab", "localhost", "127.0.0.1")):
-            feedback.append("Name the local bind-lab host or a local-only connection in the inventory.")
-        if "hosts:" not in remediation or "dns" not in remediation:
-            feedback.append("Target the dns inventory group in the Remediation Plan.")
-        if "recursion no" not in remediation:
-            feedback.append("Include the BIND concept recursion no so the Risk Finding is addressed.")
-        if "named.conf" not in remediation:
-            feedback.append("Identify the BIND named.conf options file that will change.")
-        if "bind9" not in remediation or not any(word in remediation for word in ("reload", "reloaded", "restart", "restarted")):
-            feedback.append("Include a bounded bind9 reload or restart after configuration changes.")
-        if not remediation_plan["rollback_plan"]:
-            feedback.append("Document a Rollback Plan before approval.")
-        state["remediation_plan"] = remediation_plan
-        state["plan_feedback"] = feedback
-        if feedback:
-            state["notice"] = (
-                "The Remediation Plan is incomplete. Use the concept feedback below "
-                "and revise it."
-            )
-            raise WorkflowError(" ".join(feedback), 422)
-        state["stage"] = "review"
+    def _do_draft(self, state, fields):
+        plan = {key: str(fields.get(key, "")).strip() for key in ("inventory", "remediation", "rollback_plan")}
+        inventory, remediation, feedback = plan["inventory"].lower(), plan["remediation"].lower(), []
+        if "[dns]" not in inventory: feedback.append("Add an inventory group named dns so the bounded playbook has an explicit Affected System.")
+        if not any(host in inventory for host in ("bind-lab", "localhost", "127.0.0.1")): feedback.append("Name the local bind-lab host or a local-only connection in the inventory.")
+        if "hosts:" not in remediation or "dns" not in remediation: feedback.append("Target the dns inventory group in the Remediation Plan.")
+        if "recursion no" not in remediation: feedback.append("Include the BIND concept recursion no so the Risk Finding is addressed.")
+        if "named.conf" not in remediation: feedback.append("Identify the BIND named.conf options file that will change.")
+        if "bind9" not in remediation or not any(word in remediation for word in ("reload", "reloaded", "restart", "restarted")): feedback.append("Include a bounded bind9 reload or restart after configuration changes.")
+        if not plan["rollback_plan"]: feedback.append("Document a Rollback Plan before approval.")
+        if feedback: self._reject(" ".join(feedback), 422)
+        state["remediation_plan"], state["phase"] = plan, "review"
         state["notice"] = "Remediation Plan ready for impact review."
         self._record(state, "Inventory, Remediation Plan, and Rollback Plan validated")
-        return state
 
-    def _review(self, state, _values):
-        self._require(
-            state["stage"] == "review" and not state["plan_feedback"],
-            "Submit a complete Remediation Plan before impact review.",
-        )
-        state["stage"] = "approve"
-        state["notice"] = (
-            "Impact reviewed: recursion will be restricted and bind9 reloaded; "
-            "mis-scoped clients may lose recursive service. Review the Rollback Plan before approval."
-        )
+    def _do_review(self, state, _fields):
+        state["phase"] = "approve"
+        state["notice"] = "Impact reviewed: recursion will be restricted and bind9 reloaded; mis-scoped clients may lose recursive service. Review the Rollback Plan before approval."
         self._record(state, "Predicted impact and Rollback Plan reviewed")
-        return state
 
-    def _approve(self, state, values):
-        self._require(state["stage"] == "approve", "Review predicted impact and the Rollback Plan before approval.")
-        if values.get("confirmation") != "local-lab":
-            raise WorkflowError("Confirm that approval applies only to the controlled local lab.", 422)
-        state["approved"] = True
-        state["stage"] = "apply"
+    def _do_approve(self, state, fields):
+        if fields.get("confirmation") != "local-lab": self._reject("Confirm that approval applies only to the controlled local lab.", 422)
+        state["approved"], state["phase"] = True, "apply"
         state["notice"] = "Local lab remediation approved. Select the registered apply command."
         self._record(state, "Local lab remediation approved by the Operator")
-        return state
 
-    def _apply(self, state, values):
-        self._require(
-            state["stage"] == "apply" and state["approved"],
-            "Approve the reviewed local remediation before applying it.",
-        )
-        if values.get("command") != APPLY_COMMAND:
-            raise WorkflowError("Select the registered apply command; arbitrary commands are not allowed.", 422)
-        state["apply_output"] = self._adapter_call(self.ansible.apply)
-        state["stage"] = "verify"
+    def _do_apply(self, state, fields):
+        if fields.get("command") != _APPLY_COMMAND:
+            self._reject("Select the registered apply command; arbitrary commands are not allowed.", 422)
+        state["apply_output"] = self._adapter_call(self._ansible.apply)
+        state["phase"] = "verify"
         state["notice"] = "The registered remediation completed. Playbook success is not proof of system health; run both DNS checks."
-        self._record(state, f"Registered remediation applied with {APPLY_COMMAND}")
-        return state
+        self._record(state, f"Registered remediation applied with {_APPLY_COMMAND}")
 
-    def _verify_resolution(self, state, values):
-        self._require(
-            state["stage"] == "verify" and state["apply_output"],
-            "Apply the registered remediation before verification.",
-        )
-        self._require(
-            not state["checks"],
-            "The normal DNS resolution evidence is already recorded.",
-        )
-        if values.get("command") != RESOLUTION_COMMAND:
-            raise WorkflowError("Select the registered normal DNS resolution command.", 422)
-        check = self._adapter_call(self.verification.verify_resolution)
-        state["checks"] = [item for item in state["checks"] if item["name"] != check["name"]] + [check]
+    def _do_verify_resolution(self, state, fields):
+        if fields.get("command") != _RESOLUTION_COMMAND:
+            self._reject("Select the registered normal DNS resolution command.", 422)
+        check = self._adapter_call(self._verification.verify_resolution)
+        state["checks"] = [check]
         state["notice"] = "Resolution evidence recorded. Run the recursion-specific check next."
         self._record(state, f"Resolution check {'passed' if check['passed'] else 'failed'}")
-        return state
 
-    def _verify_recursion(self, state, values):
-        self._require(
-            state["stage"] == "verify" and state["apply_output"],
-            "Apply the registered remediation before verification.",
-        )
-        self._require(any(item["name"] == "Resolution check" for item in state["checks"]), "Run the normal DNS resolution check before the recursion-specific check.")
-        if values.get("command") != RECURSION_COMMAND:
-            raise WorkflowError("Select the registered recursion-specific verification command.", 422)
-        check = self._adapter_call(self.verification.verify_recursion)
-        state["checks"] = [item for item in state["checks"] if item["name"] != check["name"]] + [check]
-        state["stage"] = "conclude"
+    def _do_verify_recursion(self, state, fields):
+        if fields.get("command") != _RECURSION_COMMAND:
+            self._reject("Select the registered recursion-specific verification command.", 422)
+        check = self._adapter_call(self._verification.verify_recursion)
+        state["checks"].append(check)
+        state["phase"] = "conclude"
         state["notice"] = "Both observations are available. Interpret the output and record a pass/fail conclusion."
         self._record(state, f"Recursion check {'passed' if check['passed'] else 'failed'}")
-        return state
 
-    def _conclude(self, state, values):
-        self._require(
-            state["stage"] == "conclude" and len(state["checks"]) == 2,
-            "Run both verification checks before recording a conclusion.",
-        )
-        conclusion = values.get("conclusion")
-        if conclusion not in {"pass", "fail"}:
-            raise WorkflowError("Record an explicit pass or fail conclusion.", 422)
-        checks_passed = all(check["passed"] for check in state["checks"])
-        interpretation = values.get("interpretation", "").strip()
-        interpretation_terms = interpretation.lower()
-        if not (
-            len(interpretation) >= 30
-            and any(word in interpretation_terms for word in ("resolution", "answer"))
-            and "recurs" in interpretation_terms
-        ):
-            raise WorkflowError(
-                "Interpret both the normal resolution evidence and the recursion evidence before recording a conclusion.",
-                422,
-            )
-        if conclusion == "pass" and not checks_passed:
-            raise WorkflowError("The observed evidence includes a failed check, so the review cannot conclude pass.", 422)
-        state["conclusion"] = conclusion
-        state["verification_interpretation"] = interpretation
-        if conclusion == "pass":
-            state["stage"] = "complete-ready"
-            state["notice"] = "Verification passed; the Change-Risk Review is ready to complete."
-        else:
-            state["stage"] = "recover"
-            state["notice"] = "Rollback is required before this failed verification can be closed."
+    def _do_conclude(self, state, fields):
+        conclusion = fields.get("conclusion")
+        if conclusion not in {"pass", "fail"}: self._reject("Record an explicit pass or fail conclusion.", 422)
+        interpretation, lowered = str(fields.get("interpretation", "")).strip(), str(fields.get("interpretation", "")).strip().lower()
+        if not (len(interpretation) >= 30 and any(word in lowered for word in ("resolution", "answer")) and "recurs" in lowered): self._reject("Interpret both the normal resolution evidence and the recursion evidence before recording a conclusion.", 422)
+        if conclusion == "pass" and not all(check["passed"] for check in state["checks"]): self._reject("The observed evidence includes a failed check, so the review cannot conclude pass.", 422)
+        state["conclusion"], state["verification_interpretation"] = conclusion, interpretation
+        state["phase"] = "complete-ready" if conclusion == "pass" else "recover"
+        state["notice"] = "Verification passed; the Change-Risk Review is ready to complete." if conclusion == "pass" else "Rollback is required before this failed verification can be closed."
         self._record(state, f"Operator recorded verification conclusion: {conclusion}")
-        return state
 
-    def _rollback(self, state, values):
-        self._require(state["stage"] == "recover", "Rollback is available only after a failed verification conclusion.")
-        if values.get("command") != ROLLBACK_COMMAND:
-            raise WorkflowError("Select the registered rollback command; arbitrary commands are not allowed.", 422)
-        state["rollback_output"] = self._adapter_call(self.ansible.rollback)
-        state["stage"] = "verify-restored"
+    def _do_rollback(self, state, fields):
+        if fields.get("command") != _ROLLBACK_COMMAND:
+            self._reject("Select the registered rollback command; arbitrary commands are not allowed.", 422)
+        state["rollback_output"] = self._adapter_call(self._ansible.rollback)
+        state["phase"] = "verify-restored"
         state["notice"] = "The registered rollback completed. Verify the restored state before closing the review."
-        self._record(state, f"Rollback applied with {ROLLBACK_COMMAND}")
-        return state
+        self._record(state, f"Rollback applied with {_ROLLBACK_COMMAND}")
 
-    def _verify_restored(self, state, values):
-        self._require(state["rollback_output"], "Run the registered rollback before restored-state verification.")
-        if values.get("command") != RESTORE_COMMAND:
-            raise WorkflowError("Select the registered restored-state verification command.", 422)
-        state["restored_check"] = self._adapter_call(self.verification.verify_restored)
+    def _do_verify_restored(self, state, fields):
+        if fields.get("command") != _RESTORE_COMMAND:
+            self._reject("Select the registered restored-state verification command.", 422)
+        state["restored_check"] = self._adapter_call(self._verification.verify_restored)
         if state["restored_check"]["passed"]:
-            state["stage"] = "recovered-ready"
-            state["notice"] = "Restored-state verification passed; the recovered review can now be completed."
+            state["phase"], state["notice"] = "recovered-ready", "Restored-state verification passed; the recovered review can now be completed."
         else:
             state["notice"] = "Restored-state verification failed. Recovery remains incomplete."
         self._record(state, f"Restored-state verification {'passed' if state['restored_check']['passed'] else 'failed'}")
-        return state
 
-    def _complete(self, state, _values):
-        if state["stage"] == "complete-ready":
-            state["stage"] = "complete"
-            state["notice"] = "Change-Risk Review complete. The bounded local remediation passed verification."
-        elif state["stage"] == "recovered-ready":
-            state["stage"] = "complete-recovered"
-            state["notice"] = "Change-Risk Review complete after recovery. The prior local lab state was verified."
-        elif state["conclusion"] == "fail":
-            raise WorkflowError("The review cannot complete until rollback and restored-state verification pass.")
+    def _do_complete(self, state, _fields):
+        if state["phase"] == "complete-ready":
+            state["phase"], state["notice"] = "complete", "Change-Risk Review complete. The bounded local remediation passed verification."
         else:
-            raise WorkflowError("Complete both verification checks and record a conclusion first.")
+            state["phase"], state["notice"] = "complete-recovered", "Change-Risk Review complete after recovery. The prior local lab state was verified."
         self._record(state, "Change-Risk Review completed")
-        return state
-
-    def _reset(self, _state, _values):
-        return self.initial_state()

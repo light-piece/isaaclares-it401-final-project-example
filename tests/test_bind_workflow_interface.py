@@ -1,0 +1,243 @@
+import pytest
+
+from services.bind_remediation_workflow import (
+    BindRemediationWorkflow,
+    DeterministicAnsibleExecutionAdapter,
+    DeterministicDnsVerificationAdapter,
+    DeterministicLabInspectionAdapter,
+    ExpectedAdapterFailure,
+)
+
+
+def make_workflow(*, inspection=None, ansible=None, verification=None):
+    return BindRemediationWorkflow(
+        inspection=inspection or DeterministicLabInspectionAdapter(),
+        ansible=ansible or DeterministicAnsibleExecutionAdapter(),
+        verification=verification or DeterministicDnsVerificationAdapter(),
+        token_secret=b"test-token-secret",
+    )
+
+
+def submit_action(workflow, page, action_name, **fields):
+    action = page.actions[action_name]
+    if "command" in action:
+        fields.setdefault("command", action["command"])
+    return workflow.submit(
+        page.saved_review,
+        {"action": action["token"], **fields},
+    )
+
+
+def test_open_resets_missing_malformed_and_old_saved_reviews():
+    workflow = make_workflow()
+
+    for saved_review in (None, {}, {"version": 0}, "not-a-review"):
+        page = workflow.open(saved_review)
+
+        assert page.notice == "Start the controlled local lab to begin."
+        assert set(page.actions) == {"start", "reset"}
+        assert page.saved_review
+
+    malformed_current_review = workflow.open(None).saved_review
+    malformed_current_review["audit_trail"] = None
+    reset_page = workflow.open(malformed_current_review)
+
+    assert set(reset_page.actions) == {"start", "reset"}
+    assert reset_page.audit_trail == []
+
+
+def test_only_an_action_offered_by_the_current_page_can_advance():
+    workflow = make_workflow()
+    page = workflow.open(None)
+    start_token = page.actions["start"]["token"]
+
+    started = workflow.submit(page.saved_review, {"action": start_token})
+
+    assert started.accepted is True
+    assert started.status_code == 303
+    assert "inspect" in started.page.actions
+
+    replayed = workflow.submit(started.saved_review, {"action": start_token})
+    invented = workflow.submit(started.saved_review, {"action": "invented-token"})
+    forged = workflow.submit(started.saved_review, {"action": "br1.payload.signature"})
+    missing = workflow.submit(started.saved_review, {})
+
+    assert replayed.accepted is False
+    assert replayed.status_code == 409
+    assert invented.status_code == 400
+    assert forged.status_code == 409
+    assert missing.status_code == 400
+    assert set(replayed.page.actions) == {"inspect", "reset"}
+    assert set(invented.page.actions) == {"inspect", "reset"}
+
+
+def test_registered_command_is_visible_but_adapter_operation_is_resolved_internally():
+    workflow = make_workflow()
+    page = workflow.open(None)
+
+    assert "command" not in page.actions["start"]
+    assert page.commands["apply"].startswith("ansible-playbook")
+
+
+VALID_PLAN = {
+    "inventory": "[dns]\nbind-lab ansible_connection=local",
+    "remediation": (
+        "- hosts: dns\n  tasks:\n    - lineinfile:\n"
+        "        path: /etc/bind/named.conf.options\n"
+        "        line: 'recursion no;'\n"
+        "    - service:\n        name: bind9\n        state: reloaded"
+    ),
+    "rollback_plan": "Restore the saved BIND configuration and verify recursion.",
+}
+PASS_INTERPRETATION = (
+    "Normal resolution returned the expected answer, while the recursion request "
+    "was refused, so DNS health remains available and the Risk Finding is addressed."
+)
+FAIL_INTERPRETATION = (
+    "Normal resolution returned an answer, but the recursion request also returned "
+    "an answer, so the Risk Finding remains and recovery is required."
+)
+
+
+def advance_to_plan(workflow):
+    page = workflow.open(None)
+    page = submit_action(workflow, page, "start").page
+    page = submit_action(workflow, page, "inspect").page
+    page = submit_action(
+        workflow, page, "identify", finding="unrestricted-recursion"
+    ).page
+    page = submit_action(
+        workflow,
+        page,
+        "explain",
+        explanation=(
+            "Unrestricted recursion lets unintended clients abuse recursive lookups "
+            "and consume service capacity."
+        ),
+    ).page
+    return submit_action(workflow, page, "draft", **VALID_PLAN).page
+
+
+def advance_to_verification(workflow):
+    page = advance_to_plan(workflow)
+    page = submit_action(workflow, page, "review").page
+    page = submit_action(
+        workflow, page, "approve", confirmation="local-lab"
+    ).page
+    return submit_action(workflow, page, "apply").page
+
+
+def test_happy_path_is_sequenced_entirely_by_offered_actions():
+    workflow = make_workflow()
+    page = advance_to_verification(workflow)
+
+    assert set(page.actions) == {"verify-resolution", "reset"}
+    page = submit_action(workflow, page, "verify-resolution").page
+    assert set(page.actions) == {"verify-recursion", "reset"}
+    page = submit_action(workflow, page, "verify-recursion").page
+    result = submit_action(
+        workflow,
+        page,
+        "conclude",
+        conclusion="pass",
+        interpretation=PASS_INTERPRETATION,
+    )
+    page = submit_action(workflow, result.page, "complete").page
+
+    assert result.accepted is True
+    assert page.completion_title == "Change-Risk Review complete"
+    assert page.actions.keys() == {"reset"}
+    assert any("Change-Risk Review completed" in item for item in page.audit_trail)
+
+
+def test_validation_rejection_preserves_safe_values_without_advancing():
+    workflow = make_workflow()
+    page = workflow.open(None)
+    page = submit_action(workflow, page, "start").page
+    page = submit_action(workflow, page, "inspect").page
+
+    rejected = submit_action(workflow, page, "identify", finding="service-stopped")
+
+    assert rejected.accepted is False
+    assert rejected.status_code == 422
+    assert rejected.page.form_values == {"finding": "service-stopped"}
+    assert set(rejected.page.actions) == {"identify", "reset"}
+
+
+def test_unregistered_command_does_not_reach_adapter_or_advance():
+    class RecordingAnsible:
+        def __init__(self):
+            self.called = False
+
+        def apply(self):
+            self.called = True
+            return "applied"
+
+    ansible = RecordingAnsible()
+    workflow = make_workflow(ansible=ansible)
+    page = advance_to_plan(workflow)
+    page = submit_action(workflow, page, "review").page
+    page = submit_action(workflow, page, "approve", confirmation="local-lab").page
+
+    rejected = submit_action(workflow, page, "apply", command="sh arbitrary.sh")
+
+    assert rejected.status_code == 422
+    assert ansible.called is False
+    assert set(rejected.page.actions) == {"apply", "reset"}
+
+
+def test_failed_verification_requires_rollback_and_restored_state_check():
+    outcomes = {"recursion": False, "restored": False}
+    workflow = make_workflow(
+        verification=DeterministicDnsVerificationAdapter(lambda: outcomes)
+    )
+    page = advance_to_verification(workflow)
+    page = submit_action(workflow, page, "verify-resolution").page
+    page = submit_action(workflow, page, "verify-recursion").page
+    page = submit_action(
+        workflow,
+        page,
+        "conclude",
+        conclusion="fail",
+        interpretation=FAIL_INTERPRETATION,
+    ).page
+
+    assert set(page.actions) == {"rollback", "reset"}
+    page = submit_action(workflow, page, "rollback").page
+    failed_restore = submit_action(workflow, page, "verify-restored")
+    assert failed_restore.page.restored_check["passed"] is False
+    assert "verify-restored" in failed_restore.page.actions
+
+    outcomes["restored"] = True
+    page = submit_action(workflow, failed_restore.page, "verify-restored").page
+    page = submit_action(workflow, page, "complete").page
+    assert page.completion_title == "Change-Risk Review complete after recovery"
+
+
+def test_adapter_failure_returns_503_without_advancing_or_recording_success():
+    class FailedInspection:
+        def start(self):
+            raise ExpectedAdapterFailure("private adapter detail")
+
+    workflow = make_workflow(inspection=FailedInspection())
+    page = workflow.open(None)
+
+    result = submit_action(workflow, page, "start")
+
+    assert result.status_code == 503
+    assert result.accepted is False
+    assert set(result.page.actions) == {"start", "reset"}
+    assert result.page.audit_trail == []
+    assert "private adapter detail" not in result.page.error
+
+
+def test_unexpected_adapter_programming_errors_raise_normally():
+    class BrokenInspection:
+        def start(self):
+            raise KeyError("unexpected response shape")
+
+    workflow = make_workflow(inspection=BrokenInspection())
+    page = workflow.open(None)
+
+    with pytest.raises(KeyError, match="unexpected response shape"):
+        submit_action(workflow, page, "start")

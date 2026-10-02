@@ -83,6 +83,7 @@ def test_page_renders_only_temporary_action_tokens_and_safety_disclosures(client
 
 
 def test_session_round_trip_and_successful_review_rendering(client):
+    change_board_before = client.get("/explore").data
     response = advance_to_valid_plan(client)
     assert b"Remediation Plan ready for impact review" in response.data
     assert b"ISC BIND 9 Configuration Reference" in response.data
@@ -103,6 +104,9 @@ def test_session_round_trip_and_successful_review_rendering(client):
     assert b"Change-Risk Review complete" in response.data
     assert b"Resolution check passed" in response.data
     assert b"Recursion check passed" in response.data
+
+    change_board_after = client.get("/explore").data
+    assert change_board_after == change_board_before
 
 
 def test_http_status_and_safe_form_value_preservation(client):

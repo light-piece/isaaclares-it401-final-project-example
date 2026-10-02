@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import hashlib
 import hmac
 import json
+import re
 import secrets
 
 
@@ -14,10 +15,6 @@ _ROLLBACK_COMMAND = "ansible-playbook -i inventory.ini rollback-bind.yml"
 _RESOLUTION_COMMAND = "dig @bind-lab training.example A"
 _RECURSION_COMMAND = "dig @bind-lab example.org A +recurse"
 _RESTORE_COMMAND = _RECURSION_COMMAND
-
-
-class ExpectedAdapterFailure(Exception):
-    """An expected local-adapter availability or execution failure."""
 
 
 class DeterministicLabInspectionAdapter:
@@ -42,10 +39,10 @@ class DeterministicLabInspectionAdapter:
 
 
 class DeterministicAnsibleExecutionAdapter:
-    def apply(self):
+    def apply(self, approved_plan):
         return "PLAY RECAP bind-lab : ok=3 changed=2 unreachable=0 failed=0 — recursion restricted and bind9 reloaded"
 
-    def rollback(self):
+    def rollback(self, approved_plan):
         return "PLAY RECAP bind-lab : ok=3 changed=2 unreachable=0 failed=0 — saved BIND configuration restored and bind9 reloaded"
 
 
@@ -233,21 +230,81 @@ class BindRemediationWorkflow:
     def _reject(message, status_code=409):
         raise _ExpectedRejection(message, status_code)
 
-    def _adapter_call(self, operation):
+    def _adapter_call(self, operation, *args, validator=None):
         try:
-            return operation()
-        except ExpectedAdapterFailure as exc:
+            result = operation(*args)
+            return validator(result) if validator else result
+        except Exception as exc:
             raise _ExpectedRejection("The workflow adapter could not complete that action. No workflow gate was advanced; review the local service and try again.", 503) from exc
 
+    @staticmethod
+    def _has_string_fields(record, fields):
+        return isinstance(record, dict) and all(
+            isinstance(record[key], str) for key in fields
+        )
+
+    @staticmethod
+    def _validate_lab(result):
+        systems = result["systems"]
+        if not isinstance(result["summary"], str) or not isinstance(systems, list):
+            raise TypeError("Invalid lab result")
+        if any(
+            not BindRemediationWorkflow._has_string_fields(
+                system, ("name", "role", "address")
+            )
+            for system in systems
+        ):
+            raise TypeError("Invalid lab system")
+        return deepcopy(result)
+
+    @staticmethod
+    def _validate_inspection(result):
+        source_facts = result["source_facts"]
+        local_facts = result["local_facts"]
+        if not isinstance(source_facts, list) or not isinstance(local_facts, list):
+            raise TypeError("Invalid inspection result")
+        if any(
+            not BindRemediationWorkflow._has_string_fields(
+                fact, ("source", "fact", "url")
+            )
+            for fact in source_facts
+        ):
+            raise TypeError("Invalid source fact")
+        if any(
+            not BindRemediationWorkflow._has_string_fields(
+                fact, ("name", "kind", "command", "observed", "meaning")
+            )
+            for fact in local_facts
+        ):
+            raise TypeError("Invalid local fact")
+        return deepcopy(source_facts), deepcopy(local_facts)
+
+    @staticmethod
+    def _validate_execution_output(result):
+        if not isinstance(result, str) or not result.strip():
+            raise TypeError("Invalid execution output")
+        return result
+
+    @staticmethod
+    def _validate_check(result):
+        if not BindRemediationWorkflow._has_string_fields(
+            result, ("name", "command", "expected", "observed")
+        ) or not isinstance(result["passed"], bool):
+            raise TypeError("Invalid verification result")
+        return deepcopy(result)
+
     def _do_start(self, state, _fields):
-        state["lab"] = self._adapter_call(self._inspection.start)
+        state["lab"] = self._adapter_call(
+            self._inspection.start, validator=self._validate_lab
+        )
         state["phase"] = "inspect"
         state["notice"] = "Local BIND lab ready. Inspect evidence before identifying a Risk Finding."
         self._record(state, "Controlled local BIND lab started")
 
     def _do_inspect(self, state, _fields):
-        inspection = self._adapter_call(self._inspection.inspect)
-        state["source_facts"], state["evidence"] = inspection["source_facts"], inspection["local_facts"]
+        state["source_facts"], state["evidence"] = self._adapter_call(
+            self._inspection.inspect, validator=self._validate_inspection
+        )
         state["phase"] = "identify"
         state["notice"] = "Evidence inspected. Identify the Risk Finding supported by all three artifacts."
         self._record(state, "BIND configuration, container context, and DNS behavior inspected")
@@ -270,14 +327,24 @@ class BindRemediationWorkflow:
 
     def _do_draft(self, state, fields):
         plan = {key: str(fields.get(key, "")).strip() for key in ("inventory", "remediation", "rollback_plan")}
-        inventory, remediation, feedback = plan["inventory"].lower(), plan["remediation"].lower(), []
-        if "[dns]" not in inventory: feedback.append("Add an inventory group named dns so the bounded playbook has an explicit Affected System.")
-        if not any(host in inventory for host in ("bind-lab", "localhost", "127.0.0.1")): feedback.append("Name the local bind-lab host or a local-only connection in the inventory.")
-        if "hosts:" not in remediation or "dns" not in remediation: feedback.append("Target the dns inventory group in the Remediation Plan.")
+        inventory = "\n".join(line.split("#", 1)[0] for line in plan["inventory"].lower().splitlines())
+        remediation = "\n".join(line.split("#", 1)[0] for line in plan["remediation"].lower().splitlines())
+        feedback = []
+        if not re.search(r"(?m)^\s*\[dns\]\s*$", inventory): feedback.append("Add an inventory group named dns so the bounded playbook has an explicit Affected System.")
+        if not re.search(r"(?m)^\s*(?:bind-lab|localhost|127\.0\.0\.1)\b[^\n]*\bansible_connection\s*=\s*local\b", inventory): feedback.append("Name the bind-lab host with an explicit local-only connection in the inventory.")
+        if not re.search(r"(?m)^\s*-?\s*hosts\s*:\s*dns\s*$", remediation): feedback.append("Target only the dns inventory group in the Remediation Plan.")
+        if re.search(r"(?m)^\s*(?:-\s*)?(?:ansible\.builtin\.)?(?:shell|command|raw)\s*:", remediation): feedback.append("Use bounded configuration and service modules instead of a free-form shell command.")
         if "recursion no" not in remediation: feedback.append("Include the BIND concept recursion no so the Risk Finding is addressed.")
         if "named.conf" not in remediation: feedback.append("Identify the BIND named.conf options file that will change.")
         if "bind9" not in remediation or not any(word in remediation for word in ("reload", "reloaded", "restart", "restarted")): feedback.append("Include a bounded bind9 reload or restart after configuration changes.")
-        if not plan["rollback_plan"]: feedback.append("Document a Rollback Plan before approval.")
+        rollback_plan = plan["rollback_plan"].lower()
+        restores_configuration = (
+            any(word in rollback_plan for word in ("restore", "revert", "reinstate"))
+            and any(word in rollback_plan for word in ("previous", "saved", "prior"))
+            and any(word in rollback_plan for word in ("bind", "config", "named.conf"))
+        )
+        if not restores_configuration: feedback.append("Explain how the Rollback Plan will restore the previous BIND configuration.")
+        if not any(word in rollback_plan for word in ("verify", "check", "test", "confirm")): feedback.append("Explain how the Rollback Plan will verify the restored state.")
         if feedback: self._reject(" ".join(feedback), 422)
         state["remediation_plan"], state["phase"] = plan, "review"
         state["notice"] = "Remediation Plan ready for impact review."
@@ -297,7 +364,11 @@ class BindRemediationWorkflow:
     def _do_apply(self, state, fields):
         if fields.get("command") != _APPLY_COMMAND:
             self._reject("Select the registered apply command; arbitrary commands are not allowed.", 422)
-        state["apply_output"] = self._adapter_call(self._ansible.apply)
+        state["apply_output"] = self._adapter_call(
+            self._ansible.apply,
+            deepcopy(state["remediation_plan"]),
+            validator=self._validate_execution_output,
+        )
         state["phase"] = "verify"
         state["notice"] = "The registered remediation completed. Playbook success is not proof of system health; run both DNS checks."
         self._record(state, f"Registered remediation applied with {_APPLY_COMMAND}")
@@ -305,7 +376,9 @@ class BindRemediationWorkflow:
     def _do_verify_resolution(self, state, fields):
         if fields.get("command") != _RESOLUTION_COMMAND:
             self._reject("Select the registered normal DNS resolution command.", 422)
-        check = self._adapter_call(self._verification.verify_resolution)
+        check = self._adapter_call(
+            self._verification.verify_resolution, validator=self._validate_check
+        )
         state["checks"] = [check]
         state["notice"] = "Resolution evidence recorded. Run the recursion-specific check next."
         self._record(state, f"Resolution check {'passed' if check['passed'] else 'failed'}")
@@ -313,7 +386,9 @@ class BindRemediationWorkflow:
     def _do_verify_recursion(self, state, fields):
         if fields.get("command") != _RECURSION_COMMAND:
             self._reject("Select the registered recursion-specific verification command.", 422)
-        check = self._adapter_call(self._verification.verify_recursion)
+        check = self._adapter_call(
+            self._verification.verify_recursion, validator=self._validate_check
+        )
         state["checks"].append(check)
         state["phase"] = "conclude"
         state["notice"] = "Both observations are available. Interpret the output and record a pass/fail conclusion."
@@ -333,7 +408,11 @@ class BindRemediationWorkflow:
     def _do_rollback(self, state, fields):
         if fields.get("command") != _ROLLBACK_COMMAND:
             self._reject("Select the registered rollback command; arbitrary commands are not allowed.", 422)
-        state["rollback_output"] = self._adapter_call(self._ansible.rollback)
+        state["rollback_output"] = self._adapter_call(
+            self._ansible.rollback,
+            deepcopy(state["remediation_plan"]),
+            validator=self._validate_execution_output,
+        )
         state["phase"] = "verify-restored"
         state["notice"] = "The registered rollback completed. Verify the restored state before closing the review."
         self._record(state, f"Rollback applied with {_ROLLBACK_COMMAND}")
@@ -341,7 +420,9 @@ class BindRemediationWorkflow:
     def _do_verify_restored(self, state, fields):
         if fields.get("command") != _RESTORE_COMMAND:
             self._reject("Select the registered restored-state verification command.", 422)
-        state["restored_check"] = self._adapter_call(self._verification.verify_restored)
+        state["restored_check"] = self._adapter_call(
+            self._verification.verify_restored, validator=self._validate_check
+        )
         if state["restored_check"]["passed"]:
             state["phase"], state["notice"] = "recovered-ready", "Restored-state verification passed; the recovered review can now be completed."
         else:

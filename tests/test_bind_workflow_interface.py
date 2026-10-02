@@ -1,11 +1,8 @@
-import pytest
-
 from services.bind_remediation_workflow import (
     BindRemediationWorkflow,
     DeterministicAnsibleExecutionAdapter,
     DeterministicDnsVerificationAdapter,
     DeterministicLabInspectionAdapter,
-    ExpectedAdapterFailure,
 )
 
 
@@ -100,6 +97,11 @@ FAIL_INTERPRETATION = (
 
 
 def advance_to_plan(workflow):
+    page = advance_to_build(workflow)
+    return submit_action(workflow, page, "draft", **VALID_PLAN).page
+
+
+def advance_to_build(workflow):
     page = workflow.open(None)
     page = submit_action(workflow, page, "start").page
     page = submit_action(workflow, page, "inspect").page
@@ -115,7 +117,7 @@ def advance_to_plan(workflow):
             "and consume service capacity."
         ),
     ).page
-    return submit_action(workflow, page, "draft", **VALID_PLAN).page
+    return page
 
 
 def advance_to_verification(workflow):
@@ -164,6 +166,70 @@ def test_validation_rejection_preserves_safe_values_without_advancing():
     assert set(rejected.page.actions) == {"identify", "reset"}
 
 
+def test_draft_rejects_nonlocal_inventory_and_comment_only_concepts():
+    workflow = make_workflow()
+    page = advance_to_build(workflow)
+
+    rejected = submit_action(
+        workflow,
+        page,
+        "draft",
+        inventory="[dns]\nbind-lab ansible_connection=ssh",
+        remediation=(
+            "- hosts: all\n"
+            "  tasks:\n"
+            "    - shell: destructive-command\n"
+            "# hosts: dns; recursion no; /etc/bind/named.conf; bind9 reload"
+        ),
+        rollback_plan="Restore the saved BIND configuration, then verify recursion.",
+    )
+
+    assert rejected.status_code == 422
+    assert set(rejected.page.actions) == {"draft", "reset"}
+    assert "local-only" in rejected.page.error
+    assert "Target only the dns inventory group" in rejected.page.error
+
+
+def test_draft_requires_restore_and_verification_concepts_in_rollback_plan():
+    workflow = make_workflow()
+    page = advance_to_build(workflow)
+
+    rejected = submit_action(
+        workflow,
+        page,
+        "draft",
+        inventory=VALID_PLAN["inventory"],
+        remediation=VALID_PLAN["remediation"],
+        rollback_plan="Do nothing and close the review.",
+    )
+
+    assert rejected.status_code == 422
+    assert set(rejected.page.actions) == {"draft", "reset"}
+    assert "restore the previous BIND configuration" in rejected.page.error
+    assert "verify the restored state" in rejected.page.error
+
+
+def test_draft_rejects_standard_ansible_free_form_task_syntax():
+    workflow = make_workflow()
+    page = advance_to_build(workflow)
+    remediation = VALID_PLAN["remediation"] + (
+        "\n    - name: Run an arbitrary command"
+        "\n      ansible.builtin.shell: destructive-command"
+    )
+
+    rejected = submit_action(
+        workflow,
+        page,
+        "draft",
+        inventory=VALID_PLAN["inventory"],
+        remediation=remediation,
+        rollback_plan=VALID_PLAN["rollback_plan"],
+    )
+
+    assert rejected.status_code == 422
+    assert "free-form shell command" in rejected.page.error
+
+
 def test_unregistered_command_does_not_reach_adapter_or_advance():
     class RecordingAnsible:
         def __init__(self):
@@ -186,6 +252,29 @@ def test_unregistered_command_does_not_reach_adapter_or_advance():
     assert set(rejected.page.actions) == {"apply", "reset"}
 
 
+def test_registered_apply_receives_the_approved_remediation_plan():
+    class RecordingAnsible:
+        def __init__(self):
+            self.approved_plan = None
+
+        def apply(self, approved_plan):
+            self.approved_plan = approved_plan
+            return "registered remediation applied"
+
+    ansible = RecordingAnsible()
+    workflow = make_workflow(ansible=ansible)
+    page = advance_to_plan(workflow)
+    page = submit_action(workflow, page, "review").page
+    page = submit_action(
+        workflow, page, "approve", confirmation="local-lab"
+    ).page
+
+    result = submit_action(workflow, page, "apply")
+
+    assert result.accepted is True
+    assert ansible.approved_plan == VALID_PLAN
+
+
 def test_failed_verification_requires_rollback_and_restored_state_check():
     outcomes = {"recursion": False, "restored": False}
     workflow = make_workflow(
@@ -203,6 +292,12 @@ def test_failed_verification_requires_rollback_and_restored_state_check():
     ).page
 
     assert set(page.actions) == {"rollback", "reset"}
+    wrong_rollback = submit_action(
+        workflow, page, "rollback", command="sh arbitrary-rollback.sh"
+    )
+    assert wrong_rollback.status_code == 422
+    assert set(wrong_rollback.page.actions) == {"rollback", "reset"}
+
     page = submit_action(workflow, page, "rollback").page
     failed_restore = submit_action(workflow, page, "verify-restored")
     assert failed_restore.page.restored_check["passed"] is False
@@ -212,12 +307,15 @@ def test_failed_verification_requires_rollback_and_restored_state_check():
     page = submit_action(workflow, failed_restore.page, "verify-restored").page
     page = submit_action(workflow, page, "complete").page
     assert page.completion_title == "Change-Risk Review complete after recovery"
+    assert any("Rollback applied" in event for event in page.audit_trail)
+    assert any("Restored-state verification passed" in event for event in page.audit_trail)
+    assert any("Change-Risk Review completed" in event for event in page.audit_trail)
 
 
 def test_adapter_failure_returns_503_without_advancing_or_recording_success():
     class FailedInspection:
         def start(self):
-            raise ExpectedAdapterFailure("private adapter detail")
+            raise RuntimeError("private adapter detail")
 
     workflow = make_workflow(inspection=FailedInspection())
     page = workflow.open(None)
@@ -231,7 +329,27 @@ def test_adapter_failure_returns_503_without_advancing_or_recording_success():
     assert "private adapter detail" not in result.page.error
 
 
-def test_unexpected_adapter_programming_errors_raise_normally():
+def test_malformed_adapter_result_returns_503_without_advancing():
+    class MalformedInspection:
+        def start(self):
+            return {"systems": [], "summary": "Lab ready."}
+
+        def inspect(self):
+            return {"unexpected": "shape"}
+
+    workflow = make_workflow(inspection=MalformedInspection())
+    page = workflow.open(None)
+    page = submit_action(workflow, page, "start").page
+
+    result = submit_action(workflow, page, "inspect")
+
+    assert result.status_code == 503
+    assert result.accepted is False
+    assert set(result.page.actions) == {"inspect", "reset"}
+    assert not any("behavior inspected" in event for event in result.page.audit_trail)
+
+
+def test_unexpected_adapter_errors_return_503_without_leaking_details():
     class BrokenInspection:
         def start(self):
             raise KeyError("unexpected response shape")
@@ -239,5 +357,10 @@ def test_unexpected_adapter_programming_errors_raise_normally():
     workflow = make_workflow(inspection=BrokenInspection())
     page = workflow.open(None)
 
-    with pytest.raises(KeyError, match="unexpected response shape"):
-        submit_action(workflow, page, "start")
+    result = submit_action(workflow, page, "start")
+
+    assert result.status_code == 503
+    assert result.accepted is False
+    assert set(result.page.actions) == {"start", "reset"}
+    assert result.page.audit_trail == []
+    assert "unexpected response shape" not in result.page.error

@@ -1,10 +1,12 @@
 import json
 import os
 import re
+from uuid import uuid4
 
 from flask import abort, redirect, render_template, request, session, url_for
 
-from models import ITChange
+from extensions import db
+from models import AuditEvent, ChangeRiskReview, ControlledScenario, ITChange
 from services.bind_remediation_workflow import (
     BindRemediationWorkflow,
     DeterministicAnsibleExecutionAdapter,
@@ -12,6 +14,10 @@ from services.bind_remediation_workflow import (
     DeterministicLabInspectionAdapter,
 )
 from services.cisa_kev_service import CisaKevService, CisaKevSourceError
+from services.controlled_bind_scenario import (
+    BIND_SCENARIO,
+    is_registered_bind_scenario,
+)
 from services.nvd_service import (
     NvdConfigurationError,
     NvdNotFoundError,
@@ -35,8 +41,13 @@ def register_routes(app):
         ),
     )
 
-    def render_bind_workflow(page, status_code=200):
-        return render_template("bind_remediation.html", page=page), status_code
+    def render_bind_workflow(page, status_code=200, action_url=None, review=None):
+        return render_template(
+            "bind_remediation.html",
+            page=page,
+            action_url=action_url or url_for("bind_remediation_action"),
+            review=review,
+        ), status_code
 
     @app.route("/")
     def index():
@@ -95,6 +106,107 @@ def register_routes(app):
         if not result.accepted:
             return render_bind_workflow(result.page, result.status_code)
         return redirect(url_for("bind_remediation"), code=result.status_code)
+
+    @app.get("/reviews")
+    def saved_reviews():
+        reviews = db.session.scalars(
+            db.select(ChangeRiskReview).order_by(ChangeRiskReview.created_at.desc())
+        ).all()
+        return render_template("saved_reviews.html", reviews=reviews)
+
+    @app.route("/reviews/new", methods=("GET", "POST"))
+    def start_bind_review():
+        form_values = {
+            "title": request.form.get("title", ""),
+            "description": request.form.get("description", ""),
+            "scenario": request.form.get(
+                "scenario", BIND_SCENARIO["key"] if request.method == "GET" else ""
+            ),
+        }
+        errors = []
+        if request.method == "POST":
+            title = form_values["title"].strip()
+            description = form_values["description"].strip()
+            if not title:
+                errors.append("Title is required.")
+            if not description:
+                errors.append("Description is required.")
+            if form_values["scenario"] != BIND_SCENARIO["key"]:
+                errors.append("Choose the registered controlled-lab scenario.")
+            scenario = db.session.scalar(
+                db.select(ControlledScenario).filter_by(key=BIND_SCENARIO["key"])
+            )
+            if not is_registered_bind_scenario(scenario):
+                errors.append(
+                    "The controlled BIND scenario is not initialized. Run the seed-bind-scenario command."
+                )
+            if not errors:
+                page = app.extensions["bind_remediation_workflow"].open(None)
+                review = ChangeRiskReview(
+                    id=str(uuid4()),
+                    scenario=scenario,
+                    title=title,
+                    description=description,
+                    workflow_stage=page.current_stage,
+                    outcome=page.outcome,
+                    workflow_state=page.saved_review,
+                    affected_system_context={
+                        "name": scenario.affected_system_name,
+                        "role": scenario.affected_system_role,
+                        **scenario.affected_system_context,
+                    },
+                )
+                review.audit_events.append(
+                    AuditEvent(
+                        event_type="review-created",
+                        message="Change-Risk Review created for the controlled BIND learning scenario.",
+                    )
+                )
+                db.session.add(review)
+                db.session.commit()
+                return redirect(url_for("saved_review_detail", review_id=review.id), code=303)
+        return render_template(
+            "start_bind_review.html",
+            form_values=form_values,
+            errors=errors,
+            scenario=BIND_SCENARIO,
+        ), 422 if errors else 200
+
+    @app.get("/reviews/<review_id>")
+    def saved_review_detail(review_id):
+        review = db.get_or_404(ChangeRiskReview, review_id)
+        return render_template("saved_review_detail.html", review=review)
+
+    @app.get("/reviews/<review_id>/workflow")
+    def resume_saved_review(review_id):
+        review = db.get_or_404(ChangeRiskReview, review_id)
+        page = app.extensions["bind_remediation_workflow"].open(review.workflow_state)
+        return render_bind_workflow(
+            page,
+            action_url=url_for("submit_saved_review", review_id=review.id),
+            review=review,
+        )
+
+    @app.post("/reviews/<review_id>/workflow/actions")
+    def submit_saved_review(review_id):
+        review = db.get_or_404(ChangeRiskReview, review_id)
+        workflow = app.extensions["bind_remediation_workflow"]
+        result = workflow.submit(review.workflow_state, request.form)
+        if not result.accepted:
+            return render_bind_workflow(
+                result.page,
+                result.status_code,
+                url_for("submit_saved_review", review_id=review.id),
+                review,
+            )
+        review.workflow_state = result.saved_review
+        review.workflow_stage = result.page.current_stage
+        review.outcome = result.page.outcome
+        db.session.commit()
+        return redirect(
+            url_for("resume_saved_review", review_id=review.id),
+            code=result.status_code,
+        )
 
     @app.route("/prototype/external-intelligence")
     def external_intelligence_prototype():

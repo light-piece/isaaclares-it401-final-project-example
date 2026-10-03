@@ -9,7 +9,7 @@ from services.cisa_kev_service import CisaKevEvidence, CisaKevService
 
 @pytest.fixture
 def client():
-    app = create_app("development")
+    app = create_app("testing")
     app.config["TESTING"] = True
     app.config["NVD_API_KEY"] = "test-nvd-key"
     with app.test_client() as client:

@@ -32,7 +32,7 @@ VALID_PLAN = {
 
 @pytest.fixture
 def client():
-    app = create_app("development")
+    app = create_app("testing")
     app.config.update(TESTING=True, SECRET_KEY="bind-workflow-test")
     with app.test_client() as test_client:
         yield test_client

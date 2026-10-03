@@ -1,0 +1,35 @@
+import click
+
+from extensions import db
+from models import ControlledScenario
+from services.controlled_bind_scenario import (
+    BIND_SCENARIO,
+    is_registered_bind_scenario,
+)
+
+
+def register_database_commands(app):
+    @app.cli.command("init-db")
+    def init_db_command():
+        """Create missing database tables without deleting existing records."""
+        db.create_all()
+        click.echo("Database schema initialized; existing records were preserved.")
+
+    @app.cli.command("seed-bind-scenario")
+    def seed_bind_scenario_command():
+        """Add the registered controlled BIND scenario if it is absent."""
+        db.create_all()
+        scenario = db.session.scalar(
+            db.select(ControlledScenario).filter_by(key=BIND_SCENARIO["key"])
+        )
+        if scenario is None:
+            db.session.add(ControlledScenario(**BIND_SCENARIO))
+            db.session.commit()
+            click.echo("Controlled BIND scenario seeded.")
+        elif not is_registered_bind_scenario(scenario):
+            raise click.ClickException(
+                "The registered BIND scenario key already contains conflicting data; "
+                "no records were changed."
+            )
+        else:
+            click.echo("Controlled BIND scenario already exists; no records changed.")

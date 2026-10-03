@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ review.title }} · InfraRisk Analyzer{% endblock %}
+{% block content %}
+<section class="intelligence-workspace">
+    <div>
+        <p class="eyebrow">Saved Change-Risk Review</p>
+        <h1>{{ review.title }}</h1>
+        <p>{{ review.description }}</p>
+        <a class="button" href="{{ url_for('resume_saved_review', review_id=review.id) }}">Resume guided review</a>
+    </div>
+    <dl>
+        <dt>Workflow stage</dt><dd>{{ review.workflow_stage|replace('-', ' ')|title }}</dd>
+        <dt>Outcome</dt><dd>{{ review.outcome|title if review.outcome else 'Not yet concluded' }}</dd>
+        <dt>Affected System</dt><dd>{{ review.affected_system_context.name }} · {{ review.affected_system_context.role }}</dd>
+        <dt>Environment</dt><dd>{{ review.affected_system_context.environment }}</dd>
+        <dt>Created</dt><dd>{{ review.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</dd>
+        <dt>Updated</dt><dd>{{ review.updated_at.strftime('%Y-%m-%d %H:%M UTC') }}</dd>
+    </dl>
+    <section>
+        <h2>Audit Trail</h2>
+        <ol>{% for event in review.audit_events %}<li><strong>{{ event.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</strong> — {{ event.message }}</li>{% endfor %}</ol>
+    </section>
+</section>
+{% endblock %}

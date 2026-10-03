@@ -1,4 +1,71 @@
 from dataclasses import dataclass
+from datetime import datetime, timezone
+
+from extensions import db
+
+
+def utc_now():
+    return datetime.now(timezone.utc)
+
+
+class ControlledScenario(db.Model):
+    __tablename__ = "controlled_scenarios"
+
+    id = db.Column(db.Integer, primary_key=True)
+    key = db.Column(db.String(80), unique=True, nullable=False, index=True)
+    title = db.Column(db.String(160), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    affected_system_name = db.Column(db.String(120), nullable=False)
+    affected_system_role = db.Column(db.String(160), nullable=False)
+    affected_system_context = db.Column(db.JSON, nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class ChangeRiskReview(db.Model):
+    __tablename__ = "change_risk_reviews"
+
+    id = db.Column(db.String(36), primary_key=True)
+    scenario_id = db.Column(
+        db.Integer,
+        db.ForeignKey("controlled_scenarios.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    title = db.Column(db.String(160), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    workflow_stage = db.Column(db.String(40), nullable=False, default="setup")
+    outcome = db.Column(db.String(40))
+    workflow_state = db.Column(db.JSON, nullable=False)
+    affected_system_context = db.Column(db.JSON, nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at = db.Column(
+        db.DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+    scenario = db.relationship("ControlledScenario")
+    audit_events = db.relationship(
+        "AuditEvent",
+        back_populates="review",
+        cascade="all, delete-orphan",
+        order_by="AuditEvent.created_at",
+    )
+
+
+class AuditEvent(db.Model):
+    __tablename__ = "audit_events"
+
+    id = db.Column(db.Integer, primary_key=True)
+    review_id = db.Column(
+        db.String(36),
+        db.ForeignKey("change_risk_reviews.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    event_type = db.Column(db.String(80), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
+
+    review = db.relationship("ChangeRiskReview", back_populates="audit_events")
 
 
 @dataclass(frozen=True)

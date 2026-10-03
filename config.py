@@ -24,18 +24,29 @@ class Config:
     )
     AI_SERVICE_API_KEY = os.environ.get("AI_SERVICE_API_KEY")
     PROTOTYPE_MODE = os.environ.get("PROTOTYPE_MODE") == "1"
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    DATABASE_REQUIRED = False
 
 
 class DevelopmentConfig(Config):
     DEBUG = True
+    DATABASE_REQUIRED = True
 
 
 class ProductionConfig(Config):
     DEBUG = False
+    DATABASE_REQUIRED = True
+
+
+class TestingConfig(Config):
+    TESTING = True
+    SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
 
 
 config = {
     "development": DevelopmentConfig,
     "production": ProductionConfig,
+    "submission": ProductionConfig,
+    "testing": TestingConfig,
     "default": DevelopmentConfig,
 }

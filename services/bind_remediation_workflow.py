@@ -66,6 +66,8 @@ class DeterministicDnsVerificationAdapter:
 @dataclass(frozen=True)
 class BindReviewPage:
     saved_review: dict
+    current_stage: str
+    outcome: str | None
     notice: str
     error: str | None
     form_values: dict
@@ -217,7 +219,14 @@ class BindRemediationWorkflow:
         completion_title = "Change-Risk Review complete" if phase == "complete" else "Change-Risk Review complete after recovery" if phase == "complete-recovered" else None
         safe_keys = {"finding", "explanation", "inventory", "remediation", "rollback_plan", "confirmation", "interpretation", "conclusion"}
         safe_values = {key: str(value) for key, value in (form_values or {}).items() if key in safe_keys}
-        return BindReviewPage(deepcopy(state), state["notice"], error, safe_values, [{"label": label, "current": index == rank[phase]} for index, label in enumerate(labels)], actions, commands, sections, state["lab"], state["source_facts"], state["evidence"], state["finding"], state["explanation"], state["remediation_plan"], state["approved"], state["apply_output"], state["checks"], state["conclusion"], state["verification_interpretation"], state["rollback_output"], state["restored_check"], state["audit_trail"], completion_title)
+        outcome = (
+            "completed"
+            if phase == "complete"
+            else "recovered"
+            if phase == "complete-recovered"
+            else None
+        )
+        return BindReviewPage(deepcopy(state), phase, outcome, state["notice"], error, safe_values, [{"label": label, "current": index == rank[phase]} for index, label in enumerate(labels)], actions, commands, sections, state["lab"], state["source_facts"], state["evidence"], state["finding"], state["explanation"], state["remediation_plan"], state["approved"], state["apply_output"], state["checks"], state["conclusion"], state["verification_interpretation"], state["rollback_output"], state["restored_check"], state["audit_trail"], completion_title)
 
     def _rejected(self, state, message, status_code, fields):
         return SubmissionResult(self._project(state, error=message, form_values=fields), False, status_code)

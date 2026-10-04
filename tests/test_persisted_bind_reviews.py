@@ -410,3 +410,69 @@ def test_saved_review_resumes_through_a_new_application_instance(app):
     assert b"Start controlled local lab" not in resumed.data
     assert b"Inspect" in saved_detail.data
     assert b"Not yet concluded" in saved_detail.data
+
+
+def workflow_action(client, workflow_url, **fields):
+    page = client.get(workflow_url)
+    token = re.search(rb'name="action" value="(br1\.[^"]+)"', page.data).group(1)
+    return client.post(
+        f"{workflow_url}/actions", data={"action": token.decode(), **fields},
+        follow_redirects=True,
+    )
+
+
+def test_inspection_and_audit_events_survive_restart(app, client):
+    detail_url = create_review(client).headers["Location"]
+    workflow_url = f"{detail_url}/workflow"
+    before = client.get(workflow_url)
+    assert b"Unrestricted DNS recursion" not in before.data
+    assert b"controlled learning simulation" in before.data.lower()
+    started = workflow_action(client, workflow_url)
+    assert b"dns-client sends DNS queries to bind-lab" in started.data
+    inspected = workflow_action(client, workflow_url)
+    assert b"Detected product/version" in inspected.data
+    assert b"Provenance:" in inspected.data
+    assert b"Captured:" in inspected.data
+    restarted = create_app("testing", {"SQLALCHEMY_DATABASE_URI": app.config["SQLALCHEMY_DATABASE_URI"]}).test_client()
+    assert b"BIND 9.18.24" in restarted.get(workflow_url).data
+    detail = restarted.get(detail_url)
+    assert b"product/version, and DNS behavior inspected" in detail.data
+    assert b"Controlled local BIND lab started" in detail.data
+    identified = workflow_action(restarted, workflow_url, finding="unrestricted-recursion")
+    assert b"Why does unrestricted recursion matter?" in identified.data
+    explained = workflow_action(restarted, workflow_url, explanation="Unrestricted recursion allows unintended clients to abuse service capacity.")
+    assert b"Ansible inventory" in explained.data
+    assert b"Risk Finding identified" in restarted.get(detail_url).data
+
+
+def test_failed_workflow_commit_preserves_stage_and_audit(app, client, monkeypatch):
+    detail_url = create_review(client).headers["Location"]
+    workflow_url = f"{detail_url}/workflow"
+
+    def fail_commit():
+        db.session.flush()
+        raise SQLAlchemyError("simulated transaction failure")
+
+    monkeypatch.setattr(db.session, "commit", fail_commit)
+    response = workflow_action(client, workflow_url)
+    assert response.status_code == 503
+    assert b"Your previous data is still available" in response.data
+    assert b"Start controlled local lab" in client.get(workflow_url).data
+    detail = client.get(detail_url)
+    assert b"Controlled local BIND lab started" not in detail.data
+    assert b"Setup" in detail.data
+
+
+def test_replayed_inspection_explains_prerequisite_without_new_audit(client):
+    detail_url = create_review(client).headers["Location"]
+    workflow_url = f"{detail_url}/workflow"
+    workflow_action(client, workflow_url)
+    token = re.search(
+        rb'name="action" value="(br1\.[^"]+)"', client.get(workflow_url).data
+    ).group(1).decode()
+    workflow_action(client, workflow_url)
+    original_detail = client.get(detail_url).data
+    rejected = client.post(f"{workflow_url}/actions", data={"action": token})
+    assert rejected.status_code == 409
+    assert b"Identify the Risk Finding supported by all four artifacts" in rejected.data
+    assert client.get(detail_url).data == original_detail

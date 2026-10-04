@@ -13,7 +13,7 @@
         <textarea id="review-description" name="description" maxlength="{{ field_limits.description }}" rows="5" required>{{ form_values.description }}</textarea>
         <label for="review-scenario">Scenario</label>
         <select id="review-scenario" name="scenario" required>
-            <option value="{{ scenario.key }}" {% if form_values.scenario == scenario.key %}selected{% endif %}>{{ scenario.title }}</option>
+            <option value="{{ scenario.key }}" {% if form_values.scenario == scenario.key %}selected{% endif %}>Controlled BIND DNS learning lab</option>
         </select>
         <p class="field-help">Affected System: bind-lab · deterministic local simulation</p>
         <button class="button" type="submit">Create saved review</button>

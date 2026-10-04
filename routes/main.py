@@ -1,3 +1,4 @@
+from dataclasses import replace
 import json
 import os
 import re
@@ -298,7 +299,11 @@ def register_routes(app):
 
     @app.post("/reviews/<review_id>/workflow/actions")
     def submit_saved_review(review_id):
-        review = db.get_or_404(ChangeRiskReview, review_id)
+        review = db.session.scalar(
+            db.select(ChangeRiskReview).where(ChangeRiskReview.id == review_id).with_for_update()
+        )
+        if review is None:
+            abort(404)
         workflow = app.extensions["bind_remediation_workflow"]
         result = workflow.submit(review.workflow_state, request.form)
         if not result.accepted:
@@ -308,10 +313,28 @@ def register_routes(app):
                 url_for("submit_saved_review", review_id=review.id),
                 review,
             )
+        previous_page = workflow.open(review.workflow_state)
+        previous_stage = review.workflow_stage
         review.workflow_state = result.saved_review
         review.workflow_stage = result.page.current_stage
         review.outcome = result.page.outcome
-        db.session.commit()
+        message = (
+            result.page.audit_trail[-1]
+            if result.page.audit_trail
+            else "Controlled local demonstration reset"
+        )
+        db.session.add(AuditEvent(
+            review_id=review.id,
+            event_type="workflow-transition",
+            message=f"{previous_stage} → {result.page.current_stage}: {message}",
+        ))
+        if not commit_database_changes():
+            return render_bind_workflow(
+                replace(previous_page, error=DATABASE_RECOVERY_MESSAGE),
+                503,
+                url_for("submit_saved_review", review_id=review_id),
+                review,
+            )
         return redirect(
             url_for("resume_saved_review", review_id=review.id),
             code=result.status_code,

@@ -25,7 +25,8 @@ class DeterministicLabInspectionAdapter:
         ], "summary": "Controlled deterministic local lab is ready."}
 
     def inspect(self):
-        return {
+        captured_at = datetime.now(timezone.utc).isoformat()
+        result = {
             "source_facts": [
                 {"source": "ISC BIND 9 Configuration Reference", "fact": "allow-recursion defines which clients may perform recursive queries.", "url": "https://bind9.readthedocs.io/en/v9.21.12/reference.html#namedconf-statement-allow-recursion"},
                 {"source": "ISC BIND Best Practices — Recursive", "fact": "Recursive service should be restricted to known, authorized clients because open resolvers can be abused in reflection attacks.", "url": "https://kb.isc.org/docs/bind-best-practices-recursive"},
@@ -33,9 +34,15 @@ class DeterministicLabInspectionAdapter:
             "local_facts": [
                 {"name": "BIND configuration", "kind": "Local-system fact", "command": "named-checkconf -p /etc/bind/named.conf", "observed": "options { recursion yes; allow-recursion { any; }; };", "meaning": "The running configuration permits recursion for any client."},
                 {"name": "Container configuration", "kind": "Local-system fact", "command": "docker compose ps bind-lab", "observed": "bind-lab  0.0.0.0:5353->53/udp  running", "meaning": "The lab publishes the DNS service to the host lab boundary."},
+                {"name": "Detected product/version", "kind": "Local-system fact", "command": "docker compose exec bind-lab named -v", "observed": "BIND 9.18.24 (simulated fixture)", "meaning": "The controlled fixture models ISC BIND 9.18.24; this is not a live version probe."},
                 {"name": "DNS client observation", "kind": "Local-system fact", "command": _RECURSION_COMMAND, "observed": "status: NOERROR, flags: qr rd ra; ANSWER: 93.184.216.34", "meaning": "A client can obtain a recursive answer from the lab server."},
             ],
         }
+
+        for artifact in result["local_facts"]:
+            artifact["captured_at"] = captured_at
+            artifact["provenance"] = "Deterministic controlled BIND simulation; fixture output, no live command executed"
+        return result
 
 
 class DeterministicAnsibleExecutionAdapter:
@@ -127,11 +134,14 @@ class BindRemediationWorkflow:
         fields = dict(submitted_fields or {})
         submitted_token = fields.get("action")
         if not isinstance(submitted_token, str) or not submitted_token:
-            return self._rejected(state, "Choose a registered workflow action.", 400, fields)
+            return self._rejected(state, "Choose a registered workflow action. " + state["notice"], 400, fields)
         action_name = next((name for name in self._available_action_names(state) if hmac.compare_digest(submitted_token, self._token(state, name))), None)
         if action_name is None:
             status = 409 if self._looks_like_token(submitted_token) else 400
-            message = "That action is stale or unavailable. Use a control from the current review." if status == 409 else "Choose a registered workflow action."
+            message = (
+                "That action is stale or unavailable. Use a control from the current review. "
+                if status == 409 else "Choose a registered workflow action. "
+            ) + state["notice"]
             return self._rejected(state, message, status, fields)
         next_state = deepcopy(state)
         try:
@@ -281,11 +291,17 @@ class BindRemediationWorkflow:
             raise TypeError("Invalid source fact")
         if any(
             not BindRemediationWorkflow._has_string_fields(
-                fact, ("name", "kind", "command", "observed", "meaning")
+                fact, ("name", "kind", "command", "observed", "meaning", "captured_at", "provenance")
             )
             for fact in local_facts
         ):
             raise TypeError("Invalid local fact")
+        required = {"BIND configuration", "Container configuration", "Detected product/version", "DNS client observation"}
+        if {fact["name"] for fact in local_facts} != required:
+            raise ValueError("Inspection requires all four local Evidence Artifacts")
+        for fact in local_facts:
+            if datetime.fromisoformat(fact["captured_at"]).tzinfo is None or not fact["provenance"].strip():
+                raise ValueError("Evidence requires a timestamp with timezone and provenance")
         return deepcopy(source_facts), deepcopy(local_facts)
 
     @staticmethod
@@ -315,8 +331,8 @@ class BindRemediationWorkflow:
             self._inspection.inspect, validator=self._validate_inspection
         )
         state["phase"] = "identify"
-        state["notice"] = "Evidence inspected. Identify the Risk Finding supported by all three artifacts."
-        self._record(state, "BIND configuration, container context, and DNS behavior inspected")
+        state["notice"] = "Evidence inspected. Identify the Risk Finding supported by all four artifacts."
+        self._record(state, "BIND configuration, container context, product/version, and DNS behavior inspected")
 
     def _do_identify(self, state, fields):
         if fields.get("finding") != "unrestricted-recursion":

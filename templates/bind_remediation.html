@@ -6,7 +6,7 @@
 {% if review %}<div class="workflow-context"><p class="eyebrow">Saved Change-Risk Review</p><h1>{{ review.title }}</h1><p>{{ review.description }}</p><a href="{{ url_for('saved_review_detail', review_id=review.id) }}">View saved-review details</a></div>{% endif %}
 <div class="bind-workflow">
     <header class="bind-hero">
-        <p class="eyebrow">Controlled learning environment · Local lab only</p>
+        <p class="eyebrow">Controlled learning simulation · Local lab only</p>
         <h1>Guided BIND Remediation</h1>
         <p>Inspect evidence, form a Risk Finding, write a bounded Remediation Plan, verify DNS behavior, and recover safely if verification fails.</p>
         <p class="bind-boundary"><strong>This is a controlled local lab, not a production approval system.</strong> Approval here authorizes only the registered deterministic lab action. It never changes an existing IT Change’s manually assigned Risk Level.</p>
@@ -33,6 +33,7 @@
                     <button class="button" type="submit">Start controlled local lab</button>
                 </form>
                 {% else %}
+                <p>dns-client sends DNS queries to bind-lab on port 53. The BIND server returns responses; the client supplies the observed DNS behavior.</p>
                 <div class="system-grid">
                     {% for system in page.lab.systems %}
                     <article><h3>{{ system.name }}</h3><p>{{ system.role }}</p><code>{{ system.address }}</code></article>
@@ -69,6 +70,8 @@
                         <span>{{ artifact.kind }}</span><h3>{{ artifact.name }}</h3>
                         <p><strong>Command</strong></p><pre><code>{{ artifact.command }}</code></pre>
                         <p><strong>Observed</strong></p><pre><code>{{ artifact.observed }}</code></pre>
+                        <p><strong>Captured:</strong> {{ artifact.captured_at }}</p>
+                        <p><strong>Provenance:</strong> {{ artifact.provenance }}</p>
                         <p>{{ artifact.meaning }}</p>
                     </article>
                     {% endfor %}

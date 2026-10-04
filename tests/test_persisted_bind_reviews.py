@@ -1,10 +1,12 @@
 import re
 
 import pytest
+from sqlalchemy import inspect, text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app import create_app
 from extensions import db
-from models import ControlledScenario
+from models import AuditEvent, ChangeRiskReview, ControlledScenario
 from services.controlled_bind_scenario import BIND_SCENARIO
 
 
@@ -25,6 +27,18 @@ def app(tmp_path):
 @pytest.fixture
 def client(app):
     return app.test_client()
+
+
+def create_review(client, title="Campus resolver recursion review"):
+    return client.post(
+        "/reviews/new",
+        data={
+            "title": title,
+            "description": "Practice reviewing and restricting recursion in the local lab.",
+            "scenario": BIND_SCENARIO["key"],
+        },
+        follow_redirects=False,
+    )
 
 
 def test_development_requires_an_explicit_mysql_database_uri(monkeypatch):
@@ -88,6 +102,23 @@ def test_cli_initializes_and_idempotently_seeds_the_controlled_scenario(app):
         assert scenario.affected_system_name == "bind-lab"
 
 
+def test_init_db_adds_operator_notes_to_an_existing_review_table(app):
+    with app.app_context():
+        db.session.execute(text("ALTER TABLE change_risk_reviews DROP COLUMN operator_notes"))
+        db.session.commit()
+        assert "operator_notes" not in {
+            column["name"] for column in inspect(db.engine).get_columns("change_risk_reviews")
+        }
+
+    initialized = app.test_cli_runner().invoke(args=["init-db"])
+
+    assert initialized.exit_code == 0
+    with app.app_context():
+        assert "operator_notes" in {
+            column["name"] for column in inspect(db.engine).get_columns("change_risk_reviews")
+        }
+
+
 def test_seed_rejects_conflicting_data_at_the_registered_scenario_key(app):
     with app.app_context():
         scenario = db.session.scalar(
@@ -131,15 +162,7 @@ def test_start_bind_review_requires_title_description_and_registered_scenario(cl
 
 
 def test_created_review_appears_in_saved_list_and_detail(client):
-    created = client.post(
-        "/reviews/new",
-        data={
-            "title": "Campus resolver recursion review",
-            "description": "Practice reviewing and restricting recursion in the local lab.",
-            "scenario": BIND_SCENARIO["key"],
-        },
-        follow_redirects=False,
-    )
+    created = create_review(client)
 
     assert created.status_code == 303
     detail = client.get(created.headers["Location"])
@@ -154,6 +177,199 @@ def test_created_review_appears_in_saved_list_and_detail(client):
     assert b"Not yet concluded" in detail.data
     assert b"Change-Risk Review created" in detail.data
     assert b"Resume guided review" in detail.data
+
+
+def test_saved_review_interface_exposes_create_read_edit_and_delete_actions(client):
+    created = create_review(client)
+
+    saved_reviews = client.get("/reviews")
+    detail = client.get(created.headers["Location"])
+
+    assert b"Create saved review" in saved_reviews.data
+    assert b"View review" in saved_reviews.data
+    assert b"Edit review" in saved_reviews.data
+    assert b"Delete review" in saved_reviews.data
+    assert b"Edit review" in detail.data
+    assert b"Delete review" in detail.data
+
+
+def test_operator_can_edit_review_metadata_without_overriding_workflow_records(
+    app, client
+):
+    created = create_review(client)
+    detail_url = created.headers["Location"]
+    review_id = detail_url.rsplit("/", 1)[-1]
+    with app.app_context():
+        review = db.session.get(ChangeRiskReview, review_id)
+        original_workflow_state = review.workflow_state
+        original_event_ids = [event.id for event in review.audit_events]
+
+    updated = client.post(
+        f"{detail_url}/edit",
+        data={
+            "title": "Restricted recursion practice review",
+            "description": "Updated description for the controlled local lab.",
+            "operator_notes": "Coordinate this exercise with the network-ops mentor.",
+            "workflow_stage": "complete",
+            "outcome": "passed",
+            "workflow_state": '{"phase": "complete"}',
+            "audit_events": "replace all events",
+        },
+        follow_redirects=False,
+    )
+
+    assert updated.status_code == 303
+    with app.app_context():
+        review = db.session.get(ChangeRiskReview, review_id)
+        assert review.title == "Restricted recursion practice review"
+        assert review.description == "Updated description for the controlled local lab."
+        assert review.operator_notes == (
+            "Coordinate this exercise with the network-ops mentor."
+        )
+        assert review.workflow_stage == "setup"
+        assert review.outcome is None
+        assert review.workflow_state == original_workflow_state
+        assert [event.id for event in review.audit_events[:1]] == original_event_ids
+        assert review.audit_events[-1].event_type == "review-metadata-edited"
+
+    detail = client.get(detail_url)
+    assert b"Restricted recursion practice review" in detail.data
+    assert b"Coordinate this exercise with the network-ops mentor" in detail.data
+
+
+def test_invalid_edit_retains_submitted_values_and_gives_specific_feedback(
+    client,
+):
+    created = create_review(client)
+    submitted_title = "x" * 161
+    submitted_notes = "n" * 4001
+
+    response = client.post(
+        f'{created.headers["Location"]}/edit',
+        data={
+            "title": submitted_title,
+            "description": "  ",
+            "operator_notes": submitted_notes,
+        },
+    )
+
+    assert response.status_code == 422
+    assert b"Title must be 160 characters or fewer." in response.data
+    assert b"Description is required." in response.data
+    assert b"Operator notes must be 4000 characters or fewer." in response.data
+    assert submitted_title.encode() in response.data
+    assert submitted_notes.encode() in response.data
+
+
+def test_delete_requires_named_confirmation_and_removes_only_selected_review(
+    app, client
+):
+    selected = create_review(client, "Review selected for deletion")
+    retained = create_review(client, "Review that must remain")
+    selected_url = selected.headers["Location"]
+    selected_id = selected_url.rsplit("/", 1)[-1]
+    retained_id = retained.headers["Location"].rsplit("/", 1)[-1]
+    with app.app_context():
+        review = db.session.get(ChangeRiskReview, selected_id)
+        review.audit_events.append(
+            AuditEvent(event_type="evidence-inspected", message="Evidence retained here.")
+        )
+        db.session.commit()
+        selected_event_ids = [event.id for event in review.audit_events]
+
+    confirmation = client.get(f"{selected_url}/delete")
+
+    assert confirmation.status_code == 200
+    assert b"Review selected for deletion" in confirmation.data
+    assert b"evidence, Verification Checks, and Audit Events" in confirmation.data
+    assert b"Cancel and keep review" in confirmation.data
+    assert client.get(selected_url).status_code == 200
+
+    deleted = client.post(f"{selected_url}/delete", follow_redirects=False)
+
+    assert deleted.status_code == 303
+    with app.app_context():
+        assert db.session.get(ChangeRiskReview, selected_id) is None
+        assert db.session.get(ChangeRiskReview, retained_id) is not None
+        assert db.session.scalars(
+            db.select(AuditEvent).where(AuditEvent.id.in_(selected_event_ids))
+        ).all() == []
+
+
+def test_failed_edit_rolls_back_and_displays_recoverable_message(
+    app, client, monkeypatch
+):
+    created = create_review(client, "Original review title")
+    detail_url = created.headers["Location"]
+    review_id = detail_url.rsplit("/", 1)[-1]
+
+    def fail_commit():
+        raise SQLAlchemyError("simulated database outage")
+
+    monkeypatch.setattr(db.session, "commit", fail_commit)
+    response = client.post(
+        f"{detail_url}/edit",
+        data={
+            "title": "Title that must not persist",
+            "description": "Description that must not persist.",
+            "operator_notes": "Notes that must not persist.",
+        },
+    )
+
+    assert response.status_code == 503
+    assert b"Your previous data is still available; please try again." in response.data
+    assert b"Traceback" not in response.data
+    with app.app_context():
+        review = db.session.get(ChangeRiskReview, review_id)
+        assert review.title == "Original review title"
+        assert review.description == (
+            "Practice reviewing and restricting recursion in the local lab."
+        )
+        assert review.operator_notes == ""
+        assert [event.event_type for event in review.audit_events] == ["review-created"]
+
+
+def test_failed_create_rolls_back_and_retains_submitted_values(
+    app, client, monkeypatch
+):
+    def fail_commit():
+        raise SQLAlchemyError("simulated database outage")
+
+    monkeypatch.setattr(db.session, "commit", fail_commit)
+    response = client.post(
+        "/reviews/new",
+        data={
+            "title": "Review pending database recovery",
+            "description": "Keep these submitted details visible for another attempt.",
+            "scenario": BIND_SCENARIO["key"],
+        },
+    )
+
+    assert response.status_code == 503
+    assert b"Review pending database recovery" in response.data
+    assert b"Keep these submitted details visible" in response.data
+    assert b"Your previous data is still available; please try again." in response.data
+    assert b"Traceback" not in response.data
+    with app.app_context():
+        assert db.session.query(ChangeRiskReview).count() == 0
+
+
+def test_failed_delete_rolls_back_and_keeps_review(app, client, monkeypatch):
+    created = create_review(client, "Review preserved after delete failure")
+    detail_url = created.headers["Location"]
+    review_id = detail_url.rsplit("/", 1)[-1]
+
+    def fail_commit():
+        raise SQLAlchemyError("simulated database outage")
+
+    monkeypatch.setattr(db.session, "commit", fail_commit)
+    response = client.post(f"{detail_url}/delete")
+
+    assert response.status_code == 503
+    assert b"Your previous data is still available; please try again." in response.data
+    assert b"Traceback" not in response.data
+    with app.app_context():
+        assert db.session.get(ChangeRiskReview, review_id) is not None
 
 
 def test_saved_review_resumes_through_a_new_application_instance(app):

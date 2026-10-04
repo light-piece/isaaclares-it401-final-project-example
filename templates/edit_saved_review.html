@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Edit {{ review.title }} · InfraRisk Analyzer{% endblock %}
+{% block content %}
+<section class="intelligence-workspace">
+    <form method="post" class="workflow-form">
+        <p class="eyebrow">Saved Change-Risk Review</p>
+        <h1>Edit review</h1>
+        <p>Edit descriptive review details. Workflow stage, outcome, acquired facts, and past Audit Events remain unchanged.</p>
+        {% if errors %}<div class="error-message" role="alert"><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+        <label for="review-title">Title</label>
+        <input id="review-title" name="title" maxlength="{{ field_limits.title }}" value="{{ form_values.title }}" required>
+        <label for="review-description">Description</label>
+        <textarea id="review-description" name="description" maxlength="{{ field_limits.description }}" rows="5" required>{{ form_values.description }}</textarea>
+        <label for="operator-notes">Operator notes</label>
+        <textarea id="operator-notes" name="operator_notes" maxlength="{{ field_limits.operator_notes }}" rows="6">{{ form_values.operator_notes }}</textarea>
+        <div class="review-actions">
+            <button class="button" type="submit">Save review details</button>
+            <a href="{{ url_for('saved_review_detail', review_id=review.id) }}">Cancel</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

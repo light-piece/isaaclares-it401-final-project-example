@@ -4,9 +4,18 @@ import re
 from uuid import uuid4
 
 from flask import abort, redirect, render_template, request, session, url_for
+from sqlalchemy.exc import SQLAlchemyError
 
 from extensions import db
-from models import AuditEvent, ChangeRiskReview, ControlledScenario, ITChange
+from models import (
+    REVIEW_DESCRIPTION_MAX_LENGTH,
+    REVIEW_NOTES_MAX_LENGTH,
+    REVIEW_TITLE_MAX_LENGTH,
+    AuditEvent,
+    ChangeRiskReview,
+    ControlledScenario,
+    ITChange,
+)
 from services.bind_remediation_workflow import (
     BindRemediationWorkflow,
     DeterministicAnsibleExecutionAdapter,
@@ -30,6 +39,48 @@ from services.nvd_service import (
 RISK_RANK = {"High": 0, "Medium": 1, "Low": 2}
 CHANGE_TYPES = ("Firewall", "DNS", "Access", "Patching", "Deployment", "Server Config")
 REVIEW_QUESTIONS = ("affected", "serious", "action")
+REVIEW_FIELD_LIMITS = {
+    "title": REVIEW_TITLE_MAX_LENGTH,
+    "description": REVIEW_DESCRIPTION_MAX_LENGTH,
+    "operator_notes": REVIEW_NOTES_MAX_LENGTH,
+}
+DATABASE_RECOVERY_MESSAGE = (
+    "The saved review could not be changed. Your previous data is still available; "
+    "please try again."
+)
+
+
+def validate_review_metadata(form):
+    values = {
+        "title": form.get("title", ""),
+        "description": form.get("description", ""),
+        "operator_notes": form.get("operator_notes", ""),
+    }
+    errors = []
+    if not values["title"].strip():
+        errors.append("Title is required.")
+    elif len(values["title"].strip()) > REVIEW_TITLE_MAX_LENGTH:
+        errors.append(f"Title must be {REVIEW_TITLE_MAX_LENGTH} characters or fewer.")
+    if not values["description"].strip():
+        errors.append("Description is required.")
+    elif len(values["description"].strip()) > REVIEW_DESCRIPTION_MAX_LENGTH:
+        errors.append(
+            f"Description must be {REVIEW_DESCRIPTION_MAX_LENGTH} characters or fewer."
+        )
+    if len(values["operator_notes"].strip()) > REVIEW_NOTES_MAX_LENGTH:
+        errors.append(
+            f"Operator notes must be {REVIEW_NOTES_MAX_LENGTH} characters or fewer."
+        )
+    return values, errors
+
+
+def commit_database_changes():
+    try:
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        return False
+    return True
 
 
 def register_routes(app):
@@ -116,21 +167,18 @@ def register_routes(app):
 
     @app.route("/reviews/new", methods=("GET", "POST"))
     def start_bind_review():
+        metadata, errors = validate_review_metadata(request.form)
         form_values = {
-            "title": request.form.get("title", ""),
-            "description": request.form.get("description", ""),
+            **metadata,
             "scenario": request.form.get(
                 "scenario", BIND_SCENARIO["key"] if request.method == "GET" else ""
             ),
         }
-        errors = []
+        if request.method == "GET":
+            errors = []
         if request.method == "POST":
             title = form_values["title"].strip()
             description = form_values["description"].strip()
-            if not title:
-                errors.append("Title is required.")
-            if not description:
-                errors.append("Description is required.")
             if form_values["scenario"] != BIND_SCENARIO["key"]:
                 errors.append("Choose the registered controlled-lab scenario.")
             scenario = db.session.scalar(
@@ -147,6 +195,7 @@ def register_routes(app):
                     scenario=scenario,
                     title=title,
                     description=description,
+                    operator_notes=form_values["operator_notes"].strip(),
                     workflow_stage=page.current_stage,
                     outcome=page.outcome,
                     workflow_state=page.saved_review,
@@ -163,19 +212,79 @@ def register_routes(app):
                     )
                 )
                 db.session.add(review)
-                db.session.commit()
+                if not commit_database_changes():
+                    errors.append(DATABASE_RECOVERY_MESSAGE)
+                    return render_template(
+                        "start_bind_review.html",
+                        form_values=form_values,
+                        errors=errors,
+                        scenario=BIND_SCENARIO,
+                        field_limits=REVIEW_FIELD_LIMITS,
+                    ), 503
                 return redirect(url_for("saved_review_detail", review_id=review.id), code=303)
         return render_template(
             "start_bind_review.html",
             form_values=form_values,
             errors=errors,
             scenario=BIND_SCENARIO,
+            field_limits=REVIEW_FIELD_LIMITS,
         ), 422 if errors else 200
 
     @app.get("/reviews/<review_id>")
     def saved_review_detail(review_id):
         review = db.get_or_404(ChangeRiskReview, review_id)
         return render_template("saved_review_detail.html", review=review)
+
+    @app.route("/reviews/<review_id>/edit", methods=("GET", "POST"))
+    def edit_saved_review(review_id):
+        review = db.get_or_404(ChangeRiskReview, review_id)
+        if request.method == "GET":
+            form_values = {
+                "title": review.title,
+                "description": review.description,
+                "operator_notes": review.operator_notes,
+            }
+            errors = []
+        else:
+            form_values, errors = validate_review_metadata(request.form)
+            if not errors:
+                review.title = form_values["title"].strip()
+                review.description = form_values["description"].strip()
+                review.operator_notes = form_values["operator_notes"].strip()
+                review.audit_events.append(
+                    AuditEvent(
+                        event_type="review-metadata-edited",
+                        message="Review title, description, or Operator notes edited.",
+                    )
+                )
+                if not commit_database_changes():
+                    errors.append(DATABASE_RECOVERY_MESSAGE)
+                else:
+                    return redirect(
+                        url_for("saved_review_detail", review_id=review.id), code=303
+                    )
+        return render_template(
+            "edit_saved_review.html",
+            review=review,
+            form_values=form_values,
+            errors=errors,
+            field_limits=REVIEW_FIELD_LIMITS,
+        ), 503 if DATABASE_RECOVERY_MESSAGE in errors else 422 if errors else 200
+
+    @app.route("/reviews/<review_id>/delete", methods=("GET", "POST"))
+    def delete_saved_review(review_id):
+        review = db.get_or_404(ChangeRiskReview, review_id)
+        if request.method == "POST":
+            db.session.delete(review)
+            if not commit_database_changes():
+                review = db.get_or_404(ChangeRiskReview, review_id)
+                return render_template(
+                    "delete_saved_review.html",
+                    review=review,
+                    error=DATABASE_RECOVERY_MESSAGE,
+                ), 503
+            return redirect(url_for("saved_reviews"), code=303)
+        return render_template("delete_saved_review.html", review=review, error=None)
 
     @app.get("/reviews/<review_id>/workflow")
     def resume_saved_review(review_id):

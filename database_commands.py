@@ -1,4 +1,5 @@
 import click
+from sqlalchemy import inspect, text
 
 from extensions import db
 from models import ControlledScenario
@@ -8,17 +9,33 @@ from services.controlled_bind_scenario import (
 )
 
 
+def initialize_schema():
+    db.create_all()
+    review_columns = {
+        column["name"]
+        for column in inspect(db.engine).get_columns("change_risk_reviews")
+    }
+    if "operator_notes" not in review_columns:
+        db.session.execute(
+            text(
+                "ALTER TABLE change_risk_reviews "
+                "ADD COLUMN operator_notes TEXT NOT NULL DEFAULT ''"
+            )
+        )
+        db.session.commit()
+
+
 def register_database_commands(app):
     @app.cli.command("init-db")
     def init_db_command():
         """Create missing database tables without deleting existing records."""
-        db.create_all()
+        initialize_schema()
         click.echo("Database schema initialized; existing records were preserved.")
 
     @app.cli.command("seed-bind-scenario")
     def seed_bind_scenario_command():
         """Add the registered controlled BIND scenario if it is absent."""
-        db.create_all()
+        initialize_schema()
         scenario = db.session.scalar(
             db.select(ControlledScenario).filter_by(key=BIND_SCENARIO["key"])
         )

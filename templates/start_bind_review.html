@@ -8,9 +8,9 @@
         <p>This creates a persistent Change-Risk Review for the local lab. It grants no production authority.</p>
         {% if errors %}<div class="error-message" role="alert"><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
         <label for="review-title">Title</label>
-        <input id="review-title" name="title" value="{{ form_values.title }}" required>
+        <input id="review-title" name="title" maxlength="{{ field_limits.title }}" value="{{ form_values.title }}" required>
         <label for="review-description">Description</label>
-        <textarea id="review-description" name="description" rows="5" required>{{ form_values.description }}</textarea>
+        <textarea id="review-description" name="description" maxlength="{{ field_limits.description }}" rows="5" required>{{ form_values.description }}</textarea>
         <label for="review-scenario">Scenario</label>
         <select id="review-scenario" name="scenario" required>
             <option value="{{ scenario.key }}" {% if form_values.scenario == scenario.key %}selected{% endif %}>{{ scenario.title }}</option>

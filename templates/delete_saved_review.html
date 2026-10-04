@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ review.title }} · InfraRisk Analyzer{% endblock %}
+{% block content %}
+<section class="intelligence-workspace">
+    <div class="workflow-form">
+        <p class="eyebrow">Confirm deletion</p>
+        <h1>Delete “{{ review.title }}”?</h1>
+        <p>This permanently removes this saved Change-Risk Review and its related evidence, Verification Checks, and Audit Events. Other saved reviews are not affected.</p>
+        {% if error %}<div class="error-message" role="alert">{{ error }}</div>{% endif %}
+        <form method="post">
+            <button class="button button-danger" type="submit">Delete this review</button>
+            <a href="{{ url_for('saved_review_detail', review_id=review.id) }}">Cancel and keep review</a>
+        </form>
+    </div>
+</section>
+{% endblock %}

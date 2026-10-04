@@ -153,6 +153,24 @@ footer {
     background: #70e8f2;
 }
 
+.review-actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 18px;
+}
+
+.review-actions a {
+    font-weight: 800;
+}
+
+.button-danger {
+    background: var(--red);
+    color: white;
+    margin-right: 16px;
+}
+
 .hero-art {
     align-items: center;
     display: grid;

@@ -6,7 +6,7 @@
         <p class="eyebrow">Persistent learning workspace</p>
         <h1>Saved Change-Risk Reviews</h1>
         <p>Open a controlled BIND review and continue from its saved workflow stage.</p>
-        <a class="button" href="{{ url_for('start_bind_review') }}">Start BIND Review</a>
+        <a class="button" href="{{ url_for('start_bind_review') }}">Create saved review</a>
     </div>
     {% if reviews %}
     <div class="change-grid">
@@ -16,6 +16,11 @@
             <h2><a href="{{ url_for('saved_review_detail', review_id=review.id) }}">{{ review.title }}</a></h2>
             <p>{{ review.description }}</p>
             <p><strong>Affected System:</strong> {{ review.affected_system_context.name }}</p>
+            <div class="review-actions">
+                <a href="{{ url_for('saved_review_detail', review_id=review.id) }}">View review</a>
+                <a href="{{ url_for('edit_saved_review', review_id=review.id) }}">Edit review</a>
+                <a href="{{ url_for('delete_saved_review', review_id=review.id) }}">Delete review</a>
+            </div>
         </article>
         {% endfor %}
     </div>

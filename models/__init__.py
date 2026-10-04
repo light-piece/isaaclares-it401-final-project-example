@@ -4,6 +4,11 @@ from datetime import datetime, timezone
 from extensions import db
 
 
+REVIEW_TITLE_MAX_LENGTH = 160
+REVIEW_DESCRIPTION_MAX_LENGTH = 4000
+REVIEW_NOTES_MAX_LENGTH = 4000
+
+
 def utc_now():
     return datetime.now(timezone.utc)
 
@@ -31,8 +36,9 @@ class ChangeRiskReview(db.Model):
         nullable=False,
         index=True,
     )
-    title = db.Column(db.String(160), nullable=False)
+    title = db.Column(db.String(REVIEW_TITLE_MAX_LENGTH), nullable=False)
     description = db.Column(db.Text, nullable=False)
+    operator_notes = db.Column(db.Text, nullable=False, default="", server_default="")
     workflow_stage = db.Column(db.String(40), nullable=False, default="setup")
     outcome = db.Column(db.String(40))
     workflow_state = db.Column(db.JSON, nullable=False)

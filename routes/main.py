@@ -8,6 +8,7 @@ from flask import abort, redirect, render_template, request, session, url_for
 from sqlalchemy.exc import SQLAlchemyError
 
 from extensions import db
+from routes.bind_intelligence import register_intelligence_routes
 from models import (
     REVIEW_DESCRIPTION_MAX_LENGTH,
     REVIEW_NOTES_MAX_LENGTH,
@@ -85,6 +86,7 @@ def commit_database_changes():
 
 
 def register_routes(app):
+    register_intelligence_routes(app)
     app.extensions["bind_remediation_workflow"] = BindRemediationWorkflow(
         inspection=DeterministicLabInspectionAdapter(),
         ansible=DeterministicAnsibleExecutionAdapter(),

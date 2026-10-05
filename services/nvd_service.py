@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 import requests
+import re
 
 
 class NvdError(Exception):
@@ -99,6 +100,45 @@ class NvdService:
             raise
         except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
             raise NvdSourceError
+
+    def discover_bind(self, version=None):
+        """Use NVD applicability criteria, rather than version keywords in prose."""
+        if not self.api_key:
+            raise NvdConfigurationError
+        if version is not None and not re.fullmatch(r"[0-9]+(?:\.[0-9]+){2}(?:[a-z][0-9]+)?", version):
+            raise NvdSourceError
+        params = {"resultsPerPage": 10}
+        if version:
+            params.update(cpeName=f"cpe:2.3:a:isc:bind:{version}:*:*:*:*:*:*:*", isVulnerable="")
+        else:
+            params["virtualMatchString"] = "cpe:2.3:a:isc:bind"
+        try:
+            response = requests.get(
+                self.api_url, params=params,
+                headers={"apiKey": self.api_key, "User-Agent": self.USER_AGENT},
+                timeout=self.timeout,
+            )
+            if response.status_code == 429:
+                raise NvdRateLimitError
+            response.raise_for_status()
+            records = response.json()["vulnerabilities"]
+            if not isinstance(records, list):
+                raise NvdSourceError
+            results = []
+            for record in records[:10]:
+                cve = record["cve"]
+                if not re.fullmatch(r"CVE-\d{4}-\d{4,7}", cve["id"]):
+                    raise NvdSourceError
+                evidence = self._normalize(cve)
+                # Bound every normalized field before storing a candidate preview.
+                if not all(isinstance(value, str) for value in vars(evidence).values()):
+                    raise NvdSourceError
+                results.append(evidence)
+            return results
+        except NvdError:
+            raise
+        except (requests.RequestException, ValueError, KeyError, IndexError, TypeError, AttributeError):
+            raise NvdSourceError from None
 
     @staticmethod
     def _normalize(cve):

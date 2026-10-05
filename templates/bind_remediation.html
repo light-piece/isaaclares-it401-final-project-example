@@ -64,6 +64,7 @@
                     {% endfor %}
                 </div>
                 <h3>Local-system facts</h3>
+                {% if review %}<p><a class="button" href="{{ url_for('bind_intelligence', review_id=review.id) }}">Find related vulnerabilities</a> · Preview and retain optional External Intelligence from the inspected product and version.</p>{% endif %}
                 <div class="evidence-grid">
                     {% for artifact in page.evidence %}
                     <article>

@@ -47,7 +47,17 @@ The six fictional records in `data/it_changes.json` provide the review context: 
 - **NVD evidence** (`NvdEvidence` in `services/nvd_service.py`): `cve_id`, English `description`, `published`, best available `cvss_version`, `cvss_score`, `cvss_severity`, NVD `source_url`, and `retrieved_at`. These fields come from the NVD JSON response.
 - **CISA evidence** (`CisaKevEvidence` in `services/cisa_kev_service.py`): `cve_id`, `vendor_project`, `product`, `vulnerability_name`, `date_added`, `due_date`, `required_action`, catalog `source_url`, and `retrieved_at`. These fields come from the CISA HTML table.
 
-The application does not currently persist either evidence record. The selected Affected System is context supplied by the local IT Change; the application does not infer that the system runs the vulnerable product or version.
+The A2 `/intelligence` page does not persist either evidence record. Saved BIND reviews support explicit retention as described below. The application does not infer local exposure from a CVE match.
+
+### Saved BIND review discovery (#20)
+
+Run `flask --app app init-db` to add the discovery and Evidence Artifact tables without removing existing reviews. Open a saved review, start the controlled lab, and inspect it. **Find related vulnerabilities** derives ISC, BIND, and the simulated version from that retained inspection; no CVE Identifier is required.
+
+The search uses NVD's `cpeName` and `isVulnerable` applicability query for the exact version. An empty exact search broadens to the ISC BIND `virtualMatchString`, with version applicability explicitly unconfirmed. Each preview contains at most ten candidates and is not an exhaustive assessment. See the [NVD API documentation](https://nvd.nist.gov/developers/vulnerabilities).
+
+Select candidates and choose **Save selected Evidence Artifacts** to retain bounded normalized source data, query context, match scope, external identifier, source URL, and creation/retrieval timestamps. Saving the same NVD/CVE pair in that review refreshes acquired data while preserving title, description, Operator notes, and original creation time. NVD retrieval time belongs to the preview acquisition, not the later save operation. Retry discovery and select again to acquire a newer NVD snapshot.
+
+CISA KEV is queried only for selected CVEs. An exact match enriches the NVD artifact; an empty or unavailable catalog response never establishes safety. Saving the selection again retries CISA (successful catalog lookups retain the existing 15-minute cache). Stored evidence is labeled **not current**. Failed, empty, broadened, and retry acquisitions are recorded as Audit Events, and the deterministic configuration/DNS review remains available without External Intelligence. Candidate previews are separate from retained Evidence Artifacts and stale previews cannot be saved after a new search or inspection reset.
 
 ## Environment Variables
 
@@ -122,7 +132,7 @@ The scraper extracts only the public table fields needed for a change-risk revie
 
 ## Known Limitations
 
-- NVD and CISA evidence are request-time context and are not retained as External Intelligence Snapshots.
+- On the A2 page, NVD and CISA evidence are request-time context. Saved BIND reviews can explicitly retain timestamped External Intelligence Snapshots.
 - The 15-minute CISA cache is process-local: it disappears on restart and is not shared between workers.
 - External-source schemas, availability, rate limits, and HTML layout can change; the application cannot guarantee freshness or uninterrupted retrieval.
 - A CVE match does not establish that the selected Affected System uses the affected product or version.

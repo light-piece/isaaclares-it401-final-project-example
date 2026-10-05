@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Related External Intelligence · InfraRisk Analyzer{% endblock %}
+{% block content %}
+<section class="workflow-panel">
+    <p class="eyebrow">Saved Change-Risk Review · {{ review.title }}</p>
+    <h1>Related External Intelligence</h1>
+    <a href="{{ url_for('resume_saved_review', review_id=review.id) }}">Continue guided review</a>
+    <p>{{ guidance }}</p>
+    {% if error %}<p class="workflow-message error" role="alert">{{ error }}</p>{% endif %}
+    {% if context %}
+    <p><strong>Detected vendor:</strong> {{ context.vendor }} · <strong>Product:</strong> {{ context.product }} · <strong>Version:</strong> {{ context.version }}</p>
+    <p>{{ context.provenance }} · Inspected {{ context.inspected_at }}</p>
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="operation" value="discover">
+        <button class="button" type="submit">{{ 'Retry: find related vulnerabilities' if preview else 'Find related vulnerabilities' }}</button>
+    </form>
+    {% else %}<p>Inspect the BIND Affected System before discovering External Intelligence.</p>{% endif %}
+</section>
+{% if preview %}
+<section class="workflow-panel">
+    <h2>NVD candidate preview</h2>
+    <p>{{ preview.message }}</p>
+    <p>Acquired {{ preview.created_at.isoformat() }} UTC. Preview snapshot, not a current-state guarantee.</p>
+    {% if preview.candidates %}
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="operation" value="retain">
+        <input type="hidden" name="preview_token" value="{{ preview.token }}">
+        <div class="evidence-grid">
+        {% for candidate in preview.candidates %}
+        <article>
+            <h3><label><input type="checkbox" name="candidate" value="{{ candidate.external_identifier }}"> {{ candidate.external_identifier }}</label></h3>
+            <p><strong>Match scope:</strong> {{ candidate.match_scope }}</p>
+            <p><strong>Why this appeared:</strong> {{ candidate.reason }}</p>
+            <p>{{ disclaimer }}</p>
+            <p>{{ candidate.source_data.description }}</p>
+            <p><strong>Retrieved:</strong> {{ candidate.source_data.retrieved_at }}</p>
+            <a href="{{ candidate.source_data.source_url }}">Read NVD source record</a>
+        </article>
+        {% endfor %}
+        </div>
+        <button class="button" type="submit">Save selected Evidence Artifacts</button>
+        <p>Only checked candidates are retained. Saving an existing candidate refreshes acquired fields and checks CISA KEV again.</p>
+    </form>
+    {% endif %}
+</section>
+{% endif %}
+<section class="workflow-panel" id="retained-evidence">
+    <h2>Retained Evidence Artifacts</h2>
+    <p>Stored snapshots are not current. {{ disclaimer }} Retry discovery and save a selection to refresh NVD evidence.</p>
+    {% for artifact in review.evidence_artifacts %}
+    <article>
+        <h3>{{ artifact.title }}</h3>
+        <p>{{ artifact.description }}</p>
+        {% if artifact.operator_notes %}<p><strong>Operator notes:</strong> {{ artifact.operator_notes }}</p>{% endif %}
+        <p><strong>Source:</strong> {{ artifact.source }} · <strong>External identifier:</strong> {{ artifact.external_identifier }}</p>
+        <p><strong>Match scope:</strong> {{ artifact.match_scope }}{% if artifact.match_scope == 'product-only' %} · Version applicability remains unconfirmed.{% endif %}</p>
+        <p><strong>Query context:</strong> {{ artifact.query_context.vendor }} {{ artifact.query_context.product }} {{ artifact.query_context.version }} · Inspected {{ artifact.query_context.inspected_at }}</p>
+        <p><strong>Created:</strong> {{ artifact.created_at.isoformat() }} UTC · <strong>Retrieved:</strong> {{ artifact.retrieved_at }}</p>
+        <p><strong>Acquired description:</strong> {{ artifact.source_data.description }}</p>
+        <p>CVSS {{ artifact.source_data.cvss_version }}: {{ artifact.source_data.cvss_score }} · {{ artifact.source_data.cvss_severity }}</p>
+        <a href="{{ artifact.source_url }}">Read NVD source record</a>
+        <p>{{ artifact.source_data.kev_status }}</p>
+        {% if artifact.source_data.kev %}
+        <p><strong>CISA KEV:</strong> {{ artifact.source_data.kev.vulnerability_name }}</p>
+        <p>{{ artifact.source_data.kev.required_action }}</p>
+        <p>Added {{ artifact.source_data.kev.date_added }} · Due {{ artifact.source_data.kev.due_date }} · Retrieved {{ artifact.source_data.kev.retrieved_at }}</p>
+        <a href="{{ artifact.source_data.kev.source_url }}">Read CISA KEV catalog</a>
+        {% endif %}
+    </article>
+    {% else %}<p>No retained External Intelligence.</p>{% endfor %}
+</section>
+{% endblock %}

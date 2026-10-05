@@ -49,12 +49,49 @@ class ChangeRiskReview(db.Model):
     )
 
     scenario = db.relationship("ControlledScenario")
+    intelligence_discovery = db.relationship(
+        "IntelligenceDiscovery", uselist=False, cascade="all, delete-orphan"
+    )
+    evidence_artifacts = db.relationship(
+        "EvidenceArtifact", cascade="all, delete-orphan", order_by="EvidenceArtifact.created_at"
+    )
     audit_events = db.relationship(
         "AuditEvent",
         back_populates="review",
         cascade="all, delete-orphan",
         order_by="AuditEvent.created_at",
     )
+
+
+class IntelligenceDiscovery(db.Model):
+    """Latest bounded preview; candidates are not retained Evidence Artifacts."""
+
+    __tablename__ = "intelligence_discoveries"
+    review_id = db.Column(db.String(36), db.ForeignKey("change_risk_reviews.id", ondelete="CASCADE"), primary_key=True)
+    token = db.Column(db.String(80), nullable=False)
+    query_context = db.Column(db.JSON, nullable=False)
+    candidates = db.Column(db.JSON, nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class EvidenceArtifact(db.Model):
+    __tablename__ = "evidence_artifacts"
+    __table_args__ = (db.UniqueConstraint("review_id", "source", "external_identifier"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    review_id = db.Column(db.String(36), db.ForeignKey("change_risk_reviews.id", ondelete="CASCADE"), nullable=False)
+    title = db.Column(db.String(160), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    operator_notes = db.Column(db.Text, nullable=False, default="")
+    source = db.Column(db.String(40), nullable=False)
+    source_url = db.Column(db.String(500), nullable=False)
+    external_identifier = db.Column(db.String(40), nullable=False)
+    retrieved_at = db.Column(db.String(80), nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
+    source_data = db.Column(db.JSON, nullable=False)
+    query_context = db.Column(db.JSON, nullable=False)
+    match_scope = db.Column(db.String(40), nullable=False)
 
 
 class AuditEvent(db.Model):

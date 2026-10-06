@@ -120,6 +120,7 @@
                     <textarea id="rollback_plan" name="rollback_plan" rows="4" required>{{ page.form_values.get('rollback_plan', page.remediation_plan.get('rollback_plan', '')) }}</textarea>
                     <p class="field-help">Validation checks concepts—inventory scope, BIND recursion, configuration path, service action, and recovery—not exact YAML formatting.</p>
                     <button class="button" type="submit">Validate Remediation Plan concepts</button>
+                    <button class="button" type="submit" name="draft_intent" value="save" formnovalidate>Save unfinished draft</button>
                 </form>
                 {% else %}
                 <div class="draft-review">

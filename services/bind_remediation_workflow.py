@@ -7,6 +7,9 @@ import hmac
 import json
 import re
 import secrets
+import shlex
+
+import yaml
 
 
 _STATE_VERSION = 1
@@ -352,16 +355,84 @@ class BindRemediationWorkflow:
 
     def _do_draft(self, state, fields):
         plan = {key: str(fields.get(key, "")).strip() for key in ("inventory", "remediation", "rollback_plan")}
-        inventory = "\n".join(line.split("#", 1)[0] for line in plan["inventory"].lower().splitlines())
-        remediation = "\n".join(line.split("#", 1)[0] for line in plan["remediation"].lower().splitlines())
+        if fields.get("draft_intent") == "save":
+            state["remediation_plan"] = plan
+            state["notice"] = "Draft saved. Resume editing and validate the concepts when ready."
+            self._record(state, "Unfinished inventory and Remediation Plan saved")
+            return
         feedback = []
-        if not re.search(r"(?m)^\s*\[dns\]\s*$", inventory): feedback.append("Add an inventory group named dns so the bounded playbook has an explicit Affected System.")
-        if not re.search(r"(?m)^\s*(?:bind-lab|localhost|127\.0\.0\.1)\b[^\n]*\bansible_connection\s*=\s*local\b", inventory): feedback.append("Name the bind-lab host with an explicit local-only connection in the inventory.")
-        if not re.search(r"(?m)^\s*-?\s*hosts\s*:\s*dns\s*$", remediation): feedback.append("Target only the dns inventory group in the Remediation Plan.")
-        if re.search(r"(?m)^\s*(?:-\s*)?(?:ansible\.builtin\.)?(?:shell|command|raw)\s*:", remediation): feedback.append("Use bounded configuration and service modules instead of a free-form shell command.")
-        if "recursion no" not in remediation: feedback.append("Include the BIND concept recursion no so the Risk Finding is addressed.")
-        if "named.conf" not in remediation: feedback.append("Identify the BIND named.conf options file that will change.")
-        if "bind9" not in remediation or not any(word in remediation for word in ("reload", "reloaded", "restart", "restarted")): feedback.append("Include a bounded bind9 reload or restart after configuration changes.")
+        inventory_lines = [line.strip() for line in plan["inventory"].splitlines() if line.strip() and not line.lstrip().startswith("#")]
+        try:
+            inventory_tokens = [shlex.split(line, comments=True) for line in inventory_lines]
+        except ValueError:
+            inventory_tokens = []
+        if ["[dns]"] not in inventory_tokens:
+            feedback.append("Add an inventory group named dns so the bounded playbook has an explicit Affected System.")
+        if ["bind-lab", "ansible_connection=local"] not in inventory_tokens:
+            feedback.append("Name the bind-lab host with an explicit local-only connection in the inventory.")
+        if inventory_tokens != [["[dns]"], ["bind-lab", "ansible_connection=local"]]:
+            feedback.append("Put only bind-lab with ansible_connection=local under [dns]; omit other hosts, groups, and connection overrides.")
+        try:
+            plays = yaml.safe_load(plan["remediation"])
+        except yaml.YAMLError:
+            plays = None
+        structured_plays = (
+            isinstance(plays, list)
+            and bool(plays)
+            and all(
+                isinstance(play, dict)
+                and isinstance(play.get("tasks"), list)
+                and bool(play["tasks"])
+                and all(isinstance(task, dict) for task in play["tasks"])
+                for play in plays
+            )
+        )
+        targets_dns = structured_plays and all(play.get("hosts") == "dns" for play in plays)
+        tasks = [task for play in plays for task in play["tasks"]] if structured_plays else []
+        configuration = []
+        services = []
+        allowed_play_fields = {"name", "hosts", "tasks", "become", "gather_facts"}
+        allowed_task_fields = {"name", "lineinfile", "ansible.builtin.lineinfile", "service", "ansible.builtin.service"}
+        bounded = structured_plays and all(set(play) <= allowed_play_fields for play in plays)
+        for task in tasks:
+            modules = [key for key in task if key != "name"]
+            if not set(task) <= allowed_task_fields or len(modules) != 1:
+                bounded = False
+            for key in modules:
+                arguments = task[key]
+                if not isinstance(arguments, dict):
+                    bounded = False
+                    continue
+                if key in {"lineinfile", "ansible.builtin.lineinfile"}:
+                    if not set(arguments) <= {"path", "dest", "line", "state"}:
+                        bounded = False
+                    if "path" in arguments and "dest" in arguments:
+                        bounded = False
+                    configuration.append(arguments)
+                elif key in {"service", "ansible.builtin.service"}:
+                    if not set(arguments) <= {"name", "state"}:
+                        bounded = False
+                    services.append(arguments)
+        if not structured_plays: feedback.append("Write the Remediation Plan as a YAML Ansible play with a tasks list.")
+        elif not targets_dns: feedback.append("Target only the dns inventory group in the Remediation Plan.")
+        if not bounded: feedback.append("Use bounded configuration and service modules instead of a free-form shell command. Keep this draft to lineinfile and service tasks without extra execution controls.")
+        if not configuration: feedback.append("Use an Ansible lineinfile task for the bounded BIND configuration change.")
+        if not services: feedback.append("Use an Ansible service task for the bounded bind9 reload or restart.")
+        def restricts_recursion(task):
+            return (
+                isinstance(task.get("line"), str)
+                and re.fullmatch(r"\s*recursion\s+no\s*;\s*", task["line"]) is not None
+                and task.get("state", "present") == "present"
+            )
+
+        def targets_bind(task):
+            return task.get("path", task.get("dest")) == "/etc/bind/named.conf.options"
+
+
+        if not any(restricts_recursion(task) for task in configuration): feedback.append("Include the BIND concept recursion no in the configuration task line so the Risk Finding is addressed.")
+        if not configuration or not all(targets_bind(task) for task in configuration): feedback.append("Identify the BIND named.conf options file that will change: /etc/bind/named.conf.options.")
+        if configuration and not all(restricts_recursion(task) for task in configuration): feedback.append("Keep each configuration task focused on restricting recursion with recursion no;.")
+        if not services or not all(task.get("name") == "bind9" and task.get("state") in ("reloaded", "restarted") for task in services): feedback.append("Include a bounded bind9 reload or restart after configuration changes.")
         rollback_plan = plan["rollback_plan"].lower()
         restores_configuration = (
             any(word in rollback_plan for word in ("restore", "revert", "reinstate"))

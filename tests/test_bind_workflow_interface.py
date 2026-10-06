@@ -230,6 +230,49 @@ def test_draft_rejects_standard_ansible_free_form_task_syntax():
     assert "free-form shell command" in rejected.page.error
 
 
+def test_draft_rejects_keywords_without_an_ansible_play_and_tasks():
+    workflow = make_workflow()
+    page = advance_to_build(workflow)
+
+    rejected = submit_action(
+        workflow,
+        page,
+        "draft",
+        inventory=VALID_PLAN["inventory"],
+        remediation="hosts: dns\nrecursion no\nnamed.conf\nbind9 reload",
+        rollback_plan=VALID_PLAN["rollback_plan"],
+    )
+
+    assert rejected.accepted is False
+    assert rejected.status_code == 422
+    assert set(rejected.page.actions) == {"draft", "reset"}
+    assert "Ansible play with a tasks list" in rejected.page.error
+
+
+def test_draft_accepts_flexible_yaml_for_a_structured_ansible_play():
+    workflow = make_workflow()
+    page = advance_to_build(workflow)
+
+    accepted = submit_action(
+        workflow,
+        page,
+        "draft",
+        inventory=VALID_PLAN["inventory"],
+        remediation=(
+            "---\n"
+            "- tasks:\n"
+            "    - ansible.builtin.lineinfile: {line: 'recursion no;', path: /etc/bind/named.conf.options}\n"
+            "    - ansible.builtin.service: {state: reloaded, name: bind9}\n"
+            "  hosts: \"dns\""
+        ),
+        rollback_plan=VALID_PLAN["rollback_plan"],
+    )
+
+    assert accepted.accepted is True
+    assert accepted.status_code == 303
+    assert set(accepted.page.actions) == {"review", "reset"}
+
+
 def test_unregistered_command_does_not_reach_adapter_or_advance():
     class RecordingAnsible:
         def __init__(self):

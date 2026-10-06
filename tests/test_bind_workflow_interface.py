@@ -506,6 +506,47 @@ def test_failed_verification_requires_rollback_and_restored_state_check():
     assert any("Change-Risk Review completed" in event for event in page.audit_trail)
 
 
+def test_rollback_persists_execution_evidence_and_recovery_disclosure():
+    outcomes = {"recursion": False}
+    workflow = make_workflow(
+        verification=DeterministicDnsVerificationAdapter(lambda: outcomes)
+    )
+    page = advance_to_verification(workflow)
+    page = submit_action(
+        workflow,
+        page,
+        "verify-resolution",
+        interpretation="The expected DNS answer remains available.",
+    ).page
+    page = submit_action(
+        workflow,
+        page,
+        "verify-recursion",
+        interpretation="The recursion request still returns an answer, so unrestricted recursion remains available.",
+    ).page
+    page = submit_action(
+        workflow,
+        page,
+        "conclude",
+        conclusion="fail",
+        interpretation=FAIL_INTERPRETATION,
+    ).page
+
+    page = submit_action(workflow, page, "rollback").page
+
+    evidence = page.saved_review["rollback_evidence"]
+    assert evidence["command"] == "ansible-playbook -i inventory.ini rollback-bind.yml"
+    assert evidence["adapter_type"] == "DeterministicAnsibleExecutionAdapter"
+    assert evidence["purpose"] == "Restore the saved BIND configuration in the deterministic lab."
+    assert evidence["outcome"] == page.saved_review["rollback_output"]
+    assert evidence["executed_at"]
+    assert evidence["controlled_simulation_disclosure"] == (
+        "Controlled local lab simulation; no live command executed."
+    )
+
+    assert "recovery is not successful remediation" in page.notice.lower()
+
+
 def test_adapter_failure_returns_503_without_advancing_or_recording_success():
     class FailedInspection:
         def start(self):

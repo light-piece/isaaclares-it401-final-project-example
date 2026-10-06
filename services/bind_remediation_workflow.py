@@ -12,7 +12,7 @@ import shlex
 import yaml
 
 
-_STATE_VERSION = 3
+_STATE_VERSION = 4
 _APPLY_COMMAND = "ansible-playbook -i inventory.ini remediate-bind.yml"
 _ROLLBACK_COMMAND = "ansible-playbook -i inventory.ini rollback-bind.yml"
 _RESOLUTION_COMMAND = "dig @bind-lab training.example A"
@@ -158,18 +158,18 @@ class BindRemediationWorkflow:
         return SubmissionResult(self._project(next_state), True, 303)
 
     def _fresh_state(self):
-        return {"version": _STATE_VERSION, "nonce": secrets.token_urlsafe(18), "revision": 0, "phase": "setup", "lab": None, "source_facts": [], "evidence": [], "finding": None, "explanation": "", "remediation_plan": {}, "expected_impact": "", "rollback_reviewed": False, "approval_record": None, "approved": False, "apply_output": "", "execution_evidence": None, "checks": [], "verification_interpretation": "", "conclusion": None, "rollback_output": "", "restored_check": None, "notice": "Start the controlled local lab to begin.", "audit_trail": []}
+        return {"version": _STATE_VERSION, "nonce": secrets.token_urlsafe(18), "revision": 0, "phase": "setup", "lab": None, "source_facts": [], "evidence": [], "finding": None, "explanation": "", "remediation_plan": {}, "expected_impact": "", "rollback_reviewed": False, "approval_record": None, "approved": False, "apply_output": "", "execution_evidence": None, "checks": [], "verification_interpretation": "", "conclusion": None, "rollback_output": "", "rollback_evidence": None, "restored_check": None, "notice": "Start the controlled local lab to begin.", "audit_trail": []}
 
     def _normalize(self, saved_review):
         if not isinstance(saved_review, dict):
             return self._fresh_state()
         prior_version = saved_review.get("version") if isinstance(saved_review, dict) else None
-        if prior_version in {1, 2}:
+        if prior_version in {1, 2, 3}:
             saved_review = deepcopy(saved_review)
-            saved_review.update({"version": _STATE_VERSION, "execution_evidence": None})
+            saved_review.update({"version": _STATE_VERSION, "execution_evidence": None, "rollback_evidence": None})
             if prior_version == 1:
                 saved_review.update({"expected_impact": "", "rollback_reviewed": False, "approval_record": None})
-        required = {"version", "nonce", "revision", "phase", "lab", "source_facts", "evidence", "finding", "explanation", "remediation_plan", "expected_impact", "rollback_reviewed", "approval_record", "approved", "apply_output", "execution_evidence", "checks", "verification_interpretation", "conclusion", "rollback_output", "restored_check", "notice", "audit_trail"}
+        required = {"version", "nonce", "revision", "phase", "lab", "source_facts", "evidence", "finding", "explanation", "remediation_plan", "expected_impact", "rollback_reviewed", "approval_record", "approved", "apply_output", "execution_evidence", "checks", "verification_interpretation", "conclusion", "rollback_output", "rollback_evidence", "restored_check", "notice", "audit_trail"}
         valid_phases = {"setup", "inspect", "identify", "explain", "build", "review", "approve", "apply", "verify", "conclude", "recover", "verify-restored", "complete-ready", "recovered-ready", "complete", "complete-recovered"}
         scalar_types = {
             "explanation": str,
@@ -188,7 +188,7 @@ class BindRemediationWorkflow:
             "checks": list,
             "audit_trail": list,
         }
-        optional_types = {"lab": dict, "finding": str, "conclusion": str, "restored_check": dict, "approval_record": dict, "execution_evidence": dict}
+        optional_types = {"lab": dict, "finding": str, "conclusion": str, "restored_check": dict, "approval_record": dict, "execution_evidence": dict, "rollback_evidence": dict}
         invalid_shape = (
             set(saved_review) != required
             or saved_review.get("version") != _STATE_VERSION
@@ -593,8 +593,16 @@ class BindRemediationWorkflow:
             deepcopy(state["remediation_plan"]),
             validator=self._validate_execution_output,
         )
+        state["rollback_evidence"] = {
+            "command": _ROLLBACK_COMMAND,
+            "adapter_type": type(self._ansible).__name__,
+            "purpose": "Restore the saved BIND configuration in the deterministic lab.",
+            "outcome": state["rollback_output"],
+            "executed_at": datetime.now(timezone.utc).isoformat(),
+            "controlled_simulation_disclosure": "Controlled local lab simulation; no live command executed.",
+        }
         state["phase"] = "verify-restored"
-        state["notice"] = "The registered rollback completed. Verify the restored state before closing the review."
+        state["notice"] = "The registered rollback completed. Recovery is not successful remediation; verify the restored state before closing the review."
         self._record(state, f"Rollback applied with {_ROLLBACK_COMMAND}")
 
     def _do_verify_restored(self, state, fields):
@@ -604,7 +612,7 @@ class BindRemediationWorkflow:
             self._verification.verify_restored, fields
         )
         if state["restored_check"]["passed"]:
-            state["phase"], state["notice"] = "recovered-ready", "Restored-state verification passed; the recovered review can now be completed."
+            state["phase"], state["notice"] = "recovered-ready", "Restored-state verification passed; recovery is not successful remediation. The recovered review can now be completed."
         else:
             state["notice"] = "Restored-state verification failed. Recovery remains incomplete."
         self._record(state, f"Restored-state verification {'passed' if state['restored_check']['passed'] else 'failed'}")
@@ -613,5 +621,5 @@ class BindRemediationWorkflow:
         if state["phase"] == "complete-ready":
             state["phase"], state["notice"] = "complete", "Change-Risk Review complete. The bounded local remediation passed verification."
         else:
-            state["phase"], state["notice"] = "complete-recovered", "Change-Risk Review complete after recovery. The prior local lab state was verified."
+            state["phase"], state["notice"] = "complete-recovered", "Change-Risk Review complete after recovery. Recovery is not successful remediation; the prior local lab state was verified."
         self._record(state, "Change-Risk Review completed")

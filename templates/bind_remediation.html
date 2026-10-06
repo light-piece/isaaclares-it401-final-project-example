@@ -230,7 +230,17 @@
                 {% if page.actions.rollback %}
                 <p><code>{{ page.commands.rollback }}</code></p><p><strong>Purpose:</strong> restore the saved BIND configuration and reload bind9 in the controlled local lab.</p>
                 <form method="post" action="{{ action_url }}"><input type="hidden" name="action" value="{{ page.actions.rollback.token }}"><select name="command"><option value="">Choose rollback command</option><option value="{{ page.commands.rollback }}">{{ page.commands.rollback }}</option><option value="ansible-playbook unsafe.yml">ansible-playbook unsafe.yml</option></select><button class="button" type="submit">Run registered rollback</button></form>
-                {% else %}<pre><code>{{ page.rollback_output }}</code></pre>{% endif %}
+                {% else %}<pre><code>{{ page.rollback_output }}</code></pre>
+                {% if page.saved_review.rollback_evidence %}
+                <dl class="execution-evidence">
+                    <dt>Registered command</dt><dd><code>{{ page.saved_review.rollback_evidence.command }}</code></dd>
+                    <dt>Adapter</dt><dd>{{ page.saved_review.rollback_evidence.adapter_type }}</dd>
+                    <dt>Purpose</dt><dd>{{ page.saved_review.rollback_evidence.purpose }}</dd>
+                    <dt>Outcome recorded</dt><dd>{{ page.saved_review.rollback_evidence.outcome }}</dd>
+                    <dt>Executed</dt><dd>{{ page.saved_review.rollback_evidence.executed_at }}</dd>
+                    <dt>Disclosure</dt><dd>{{ page.saved_review.rollback_evidence.controlled_simulation_disclosure }}</dd>
+                </dl>
+                {% endif %}{% endif %}
                 {% if page.actions['verify-restored'] %}
                 <form method="post" action="{{ action_url }}" class="workflow-form"><input type="hidden" name="action" value="{{ page.actions['verify-restored'].token }}"><input type="hidden" name="command" value="{{ page.commands['verify-restored'] }}"><p><code>{{ page.commands['verify-restored'] }}</code></p><label for="restored-interpretation">Interpret the restored-state evidence</label><textarea id="restored-interpretation" name="interpretation" rows="3" required>{{ page.form_values.get('interpretation', '') }}</textarea><button class="button" type="submit">Verify restored state</button></form>
                 {% endif %}
@@ -241,9 +251,9 @@
             {% endif %}
 
             {% if page.sections.close %}
-            <section class="workflow-panel"><h2>Close the Change-Risk Review</h2><form method="post" action="{{ action_url }}"><input type="hidden" name="action" value="{{ page.actions.complete.token }}"><button class="button" type="submit">Complete review</button></form></section>
+            <section class="workflow-panel"><h2>Close the Change-Risk Review</h2>{% if page.current_stage == 'recovered-ready' %}<p>Recovery is not successful remediation; it confirms that the prior local lab state was restored.</p>{% endif %}<form method="post" action="{{ action_url }}"><input type="hidden" name="action" value="{{ page.actions.complete.token }}"><button class="button" type="submit">Complete review</button></form></section>
             {% elif page.sections.completion %}
-            <section class="workflow-panel completion"><p class="eyebrow">Review decision</p><h2>{{ page.completion_title }}</h2><p>This result applies only to the controlled local lab and grants no production approval.</p></section>
+            <section class="workflow-panel completion"><p class="eyebrow">Review decision</p><h2>{{ page.completion_title }}</h2><p>This result applies only to the controlled local lab and grants no production approval.</p>{% if page.outcome == 'recovered' %}<p><strong>Recovery is not successful remediation:</strong> the prior local lab state was verified after rollback.</p>{% endif %}</section>
             {% endif %}
         </div>
 

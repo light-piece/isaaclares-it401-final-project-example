@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>InfraRisk Analyzer — A3 submission</title>
+  <style>
+    @page { margin: 18mm; }
+    body { color: #172536; font: 11pt/1.48 Arial, sans-serif; }
+    h1, h2 { color: #123b5d; }
+    h1 { font-size: 28pt; margin-bottom: 4pt; }
+    h2 { border-bottom: 2px solid #49b8c7; padding-bottom: 4pt; margin-top: 24pt; }
+    h3 { color: #285a7e; }
+    code { background: #eef4f7; padding: 1px 4px; }
+    .lead { color: #4f6777; font-size: 14pt; }
+    .callout { background: #eef8f8; border-left: 4px solid #2aa9b5; padding: 10px 14px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .card { border: 1px solid #cbd9e1; border-radius: 6px; padding: 12px; }
+    .diagram { background: #f2f7f9; border: 1px solid #cbd9e1; padding: 12px; white-space: pre-wrap; font: 10pt/1.35 monospace; }
+    figure { margin: 14px 0 20px; page-break-inside: avoid; }
+    figure img { max-width: 100%; max-height: 185mm; object-fit: contain; }
+    figcaption { color: #566d7b; font-size: 9pt; margin-top: 5px; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #cbd9e1; padding: 6px; text-align: left; vertical-align: top; }
+    th { background: #e8f1f5; }
+    .page-break { page-break-before: always; }
+  </style>
+</head>
+<body>
+  <h1>InfraRisk Analyzer</h1>
+  <p class="lead">Assignment 3 — persistent Change-Risk Reviews and retained Evidence Artifacts</p>
+  <p><strong>Review infrastructure changes before they become outages.</strong></p>
+  <div class="callout"><strong>Scope:</strong> This is an educational local-lab application, not a production change-management or approval authority. The A3 persistence boundary is CI-Keys MySQL; the BIND adapters remain deterministic simulations.</div>
+
+  <h2>Project overview and users</h2>
+  <p>InfraRisk Analyzer supports junior sysadmins, network-ops practitioners, and DevOps learners as they reason about a proposed infrastructure change. An Operator can create a controlled BIND Change-Risk Review, inspect evidence, write a bounded Remediation Plan, preserve the review in MySQL, and return to it later.</p>
+  <div class="grid">
+    <div class="card"><h3>Human decision boundary</h3><p>External Intelligence and deterministic lab observations inform the review. They do not automatically change Risk Level or approve production work.</p></div>
+    <div class="card"><h3>Persistent boundary</h3><p>SQLAlchemy stores review metadata, workflow state, Evidence Artifacts, source timestamps, and Audit Trail events in CI-Keys MySQL.</p></div>
+  </div>
+
+  <h2>Persistence model and architecture</h2>
+  <p><code>ControlledScenario</code> registers the allowed scenario. Each <code>ChangeRiskReview</code> belongs to one scenario and owns one candidate <code>IntelligenceDiscovery</code>, many <code>EvidenceArtifact</code> records, and many <code>AuditEvent</code> records. Review deletion cascades only those owned records. The unique review/source/external-identifier constraint prevents duplicate retained evidence.</p>
+  <p>Flask routes validate and coordinate the workflow. SQLAlchemy is the persistence adapter. BIND inspection, Ansible execution, DNS verification, NVD acquisition, and CISA KEV acquisition are bounded service seams. See <a href="../a3/er-diagram.md">the ER diagram</a> and <a href="../a3/application-flow.md">the application-flow diagram</a>.</p>
+  <div class="diagram">CONTROLLED_SCENARIO 1 ─────── * CHANGE_RISK_REVIEW
+                                      │ 1
+                                      ├──── 0..1 INTELLIGENCE_DISCOVERY
+                                      ├──── 0..* EVIDENCE_ARTIFACT
+                                      └──── 0..* AUDIT_EVENT
+
+Operator → Flask routes → SQLAlchemy → CI-Keys MySQL
+                      ├→ BIND workflow → deterministic adapters
+                      ├→ NVD/CISA acquisition → retained Evidence Artifact
+                      └→ saved-review filters → owning review detail</div>
+
+  <h2>Installation and verification</h2>
+  <ol>
+    <li>Clone the repository and create a Python 3.10+ virtual environment.</li>
+    <li>Install <code>requirements.txt</code>.</li>
+    <li>Set <code>DATABASE_URL</code> to the supplied CI-Keys MySQL URI and set <code>NVD_API_KEY</code> for source acquisition.</li>
+    <li>Run <code>flask --app app init-db</code>, optionally run <code>seed-bind-scenario</code>, then start Flask.</li>
+    <li>Run <code>.venv/bin/python scripts/a3_mysql_smoke.py</code> to create, update, read from a separate app instance, and delete one disposable review.</li>
+  </ol>
+  <p>No credentials are stored in this submission. Optional <code>NVD_API_URL</code>, <code>CISA_KEV_URL</code>, <code>SECRET_KEY</code>, and <code>PROTOTYPE_MODE</code> are documented in the README.</p>
+
+  <h2>Application evidence</h2>
+  <figure><img src="../screenshots/home-a2-final.png" alt="InfraRisk Analyzer homepage"><figcaption>Homepage and product boundary. The application identifies risks and mitigations; it does not approve production changes.</figcaption></figure>
+  <figure><img src="../screenshots/explore-a2-final.png" alt="Change Review Board"><figcaption>Existing Change Review Board with local demonstration IT Changes and visible Risk Signals.</figcaption></figure>
+  <figure><img src="../screenshots/external-intelligence-discovery-final.png" alt="Combined NVD and CISA evidence"><figcaption>Source-attributed NVD/CISA evidence view. A retained artifact preserves source and retrieval context rather than turning it into an automatic verdict.</figcaption></figure>
+  <figure><img src="../screenshots/a3-saved-reviews.png" alt="Saved reviews with retrieval controls"><figcaption>A3 saved-review retrieval controls and a database-backed review card. The screenshot uses a deterministic local database fixture; CI-Keys MySQL persistence is verified separately by the smoke check.</figcaption></figure>
+  <figure><img src="../screenshots/a3-review-detail.png" alt="Saved review detail with retained Evidence Artifact"><figcaption>Review detail with CRUD links, retained Evidence Artifact source attribution, CVE Identifier, and retrieval timestamp.</figcaption></figure>
+  <figure><img src="../screenshots/a3-validation.png" alt="Invalid saved review filter error"><figcaption>Validation behavior for an invalid workflow-stage filter: the route returns an explicit 400 error instead of a server traceback.</figcaption></figure>
+  <div class="callout"><strong>MySQL-backed CRUD evidence:</strong> The review pages use the same database-backed routes shown above. A configured CI-Keys run is verified by the non-destructive smoke check; its output is intentionally not reproduced with credentials or a live database snapshot.</div>
+
+  <h2>CRUD, retrieval, and validation</h2>
+  <table>
+    <tr><th>Requirement</th><th>Observable behavior</th></tr>
+    <tr><td>Create</td><td><code>/reviews/new</code> validates title, description, and the registered scenario, then records a review-created Audit Event.</td></tr>
+    <tr><td>Read and resume</td><td><code>/reviews</code> lists records; the detail and workflow routes reopen saved state through a separate application instance.</td></tr>
+    <tr><td>Update</td><td>Review metadata can be edited without replacing workflow state, acquired evidence, or prior Audit Events.</td></tr>
+    <tr><td>Delete</td><td>Named confirmation deletes one selected review and its owned records only.</td></tr>
+    <tr><td>Retrieve</td><td>Saved reviews filter by workflow stage, outcome, evidence source, evidence type, CVE Identifier, and text in review/evidence titles and descriptions.</td></tr>
+    <tr><td>Validation/error behavior</td><td>Invalid filters return an explicit 400 response; empty searches explain that no saved reviews match; database failures preserve prior data and provide a retry message.</td></tr>
+  </table>
+
+  <h2>Features, decisions, and limitations</h2>
+  <ul>
+    <li>NVD and CISA evidence is normalized, source-attributed, timestamped, and retained only after explicit Operator selection.</li>
+    <li>BIND execution is deterministic and bounded; arbitrary shell commands, unattended production changes, Docker, live Ansible, and AI-generated remediation are deferred.</li>
+    <li>There is one implicit Operator identity, with no authentication, tenancy, or role-based authorization.</li>
+    <li>Retrieval is deterministic field/filter search. Semantic ranking and broader evidence discovery are A4 work.</li>
+  </ul>
+
+  <h2>Future A4 direction</h2>
+  <p>A4 may add authenticated multi-Operator identity, role-aware permissions, persistent IT Changes and Risk Findings, real Docker/Ansible adapters, additional infrastructure types, and semantic retrieval over retained evidence. None of those deferred capabilities are claimed as complete here.</p>
+</body>
+</html>

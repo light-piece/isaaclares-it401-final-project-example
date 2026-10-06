@@ -1,4 +1,4 @@
-# Isaac Lares, COURSE: IT401, Assignment: A2
+# Isaac Lares, COURSE: IT401, Assignment: A3
 
 # Application Name: InfraRisk Analyzer
 
@@ -6,7 +6,7 @@
 
 **Review infrastructure changes before they become outages.**
 
-InfraRisk Analyzer is a Flask application for junior sysadmins, network-ops practitioners, and DevOps learners. It extends the locally stored Assignment 1 Change Review Board with request-time External Intelligence: an Operator selects an IT Change, enters a CVE Identifier, and reviews current evidence from the National Vulnerability Database (NVD) and CISA's Known Exploited Vulnerabilities (KEV) catalog.
+InfraRisk Analyzer is a Flask application for junior sysadmins, network-ops practitioners, and DevOps learners. It extends the locally stored Assignment 1 Change Review Board with persistent Change-Risk Reviews: an Operator can inspect a controlled BIND scenario, retain source-attributed External Intelligence, and resume a bounded remediation workflow from CI-Keys MySQL.
 
 The application keeps source facts separate from the Operator's manually assigned Risk Level. External Intelligence informs a Change-Risk Review; it does not approve, block, or modify an IT Change.
 
@@ -36,6 +36,49 @@ The `/bind-remediation` route adds a stateful, local-only learning workflow. An 
 
 After apply, the Operator runs separate normal-resolution and recursion checks, compares expected with observed evidence, and records a pass/fail conclusion. Failed verification requires the registered rollback command and a restored-state verification before the review can close. Inspection, Ansible execution, and DNS verification are replaceable adapters; the current adapters simulate bounded local actions and never invoke arbitrary shell commands or production systems.
 
+## A3 Persistence and Architecture
+
+The application uses Flask routes as the presentation/application boundary,
+SQLAlchemy models as the persistence boundary, and replaceable service adapters
+for BIND inspection, Ansible execution, DNS verification, NVD acquisition, and
+CISA KEV acquisition. The Operator is the single human identity; there is no
+authentication or multi-user authorization layer in this educational release.
+
+The database stores durable review metadata and workflow state. Temporary
+request/session data includes CSRF tokens, the current browser session, and the
+latest External Intelligence candidate preview. A preview is not an Evidence
+Artifact until the Operator explicitly selects it. Source retrieval timestamps,
+source URLs, query context, and bounded normalized source data are retained with
+selected Evidence Artifacts.
+
+The schema and flow diagrams are maintained in
+[`docs/a3/er-diagram.md`](docs/a3/er-diagram.md) and
+[`docs/a3/application-flow.md`](docs/a3/application-flow.md).
+
+### Schema relationships
+
+- `ControlledScenario` registers the allowed local-lab scenario.
+- `ChangeRiskReview` belongs to one scenario and stores title, description,
+  Operator notes, workflow stage/outcome, workflow-state JSON, and affected
+  system context.
+- `IntelligenceDiscovery` is one review-scoped, replaceable candidate preview.
+- `EvidenceArtifact` stores selected NVD evidence and optional CISA KEV
+  enrichment; `(review_id, source, external_identifier)` is unique.
+- `AuditEvent` records creation, workflow transitions, acquisition outcomes,
+  evidence retention, edits, and recovery events.
+
+Deleting one review cascades only its review-owned preview, Evidence Artifacts,
+and Audit Events. The application never performs a table-wide delete.
+
+### Application information flow
+
+The Operator submits review metadata to Flask, which validates it against the
+registered scenario and persists it. Guided workflow actions update the review's
+state JSON and append an Audit Trail event. The External Intelligence boundary
+normalizes NVD/CISA responses, then stores only explicitly selected evidence.
+The Saved Reviews page reads the database and applies stage, outcome, source,
+evidence-type, CVE, and text filters before linking back to the owning review.
+
 ## Information Model
 
 ### Locally stored IT Change
@@ -63,12 +106,14 @@ CISA KEV is queried only for selected CVEs. An exact match enriches the NVD arti
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
+| `DATABASE_URL` | Yes for development/production/A3 smoke check | CI-Keys MySQL connection URI using `mysql://` or `mysql+pymysql://`. Never commit credentials. |
 | `NVD_API_KEY` | Yes for a successful NVD lookup | Authenticates requests to NVD. Never commit a real value. |
 | `NVD_API_URL` | No | Overrides the NVD endpoint for testing; defaults to the documented NVD API 2.0 endpoint. |
 | `CISA_KEV_URL` | No | Overrides the CISA catalog URL for testing; defaults to the public catalog webpage. |
 | `SECRET_KEY` | No for the demonstration | Flask secret configuration; the development default must be replaced for a deployed service. |
+| `PROTOTYPE_MODE` | No | Set to `1` only to expose the throwaway visual prototype route. |
 
-`API_KEY` and `AI_SERVICE_API_KEY` remain legacy configuration names and are not used by the A2 workflow. Copy `.env.example` to `.env`, add the NVD key, and keep `.env` uncommitted. The current app also accepts equivalent exported shell variables.
+`API_KEY` and `AI_SERVICE_API_KEY` remain legacy configuration names and are not used by the A3 workflow. Copy `.env.example` to `.env`, add the NVD key, and keep `.env` uncommitted. The current app also accepts equivalent exported shell variables.
 
 ## Installation Instructions
 
@@ -81,7 +126,20 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Edit `.env` and replace `replace-with-your-nvd-api-key` with an NVD API key. Do not place credentials in source code, screenshots, tests, logs, or commits. If the shell does not load `.env` automatically, export the variable before starting Flask:
+For A3 development, configure the CI-Keys MySQL URI in the environment. Do not
+place credentials in source code, screenshots, tests, logs, or commits. The
+application rejects SQLite and incomplete MySQL URLs outside testing:
+
+```bash
+export DATABASE_URL='mysql+pymysql://operator:password@mysql.example/ci_keys'
+export NVD_API_KEY='your-nvd-key'
+flask --app app init-db
+flask --app app seed-bind-scenario   # optional demo scenario
+```
+
+The URI above is illustrative only; use the URI supplied for the CI-Keys MySQL
+service. `seed-bind-scenario` is idempotent and does not replace conflicting
+scenario data. Then start Flask:
 
 ```bash
 export NVD_API_KEY="your-real-key"
@@ -96,6 +154,16 @@ python3 -m pytest -q
 
 The tests mock external responses and therefore do not require a network connection or real credential.
 
+Run the non-destructive MySQL CRUD smoke check after configuring `DATABASE_URL`:
+
+```bash
+.venv/bin/python scripts/a3_mysql_smoke.py
+```
+
+It initializes the schema, creates one uniquely identified disposable review,
+reads and updates it through separate application instances, verifies the update,
+and deletes only that record. It never drops tables or truncates data.
+
 ## Current Features
 
 - Assignment 1 Change Review Board with local fictional IT Changes, Risk Level filters, review metadata, mitigations, and rollback plans.
@@ -109,6 +177,10 @@ The tests mock external responses and therefore do not require a network connect
 - Friendly handling for invalid input, unknown Change Tickets, missing credentials, API errors, rate limiting, network failures, empty NVD results, malformed JSON, changed CISA HTML, and partial results.
 - Guided local BIND remediation from evidence inspection through a manual Ansible Remediation Plan, impact review, bounded approval, apply, DNS verification, explicit conclusion, rollback, restored-state verification, and Audit Trail.
 - Application-level workflow seam with replaceable deterministic inspection, Ansible, and DNS verification adapters.
+- CI-Keys MySQL persistence for saved Change-Risk Reviews, controlled scenarios,
+  workflow state, retained Evidence Artifacts, and Audit Trail events.
+- Saved review CRUD with validation, database failure recovery messaging,
+  review/evidence retrieval filters, text search, and clear empty-result behavior.
 
 ## Error Handling
 
@@ -130,7 +202,7 @@ The interface attributes NVD and CISA and links back to both source records. NVD
 
 The scraper extracts only the public table fields needed for a change-risk review and does not collect personal information. The project should continue to follow the source site's `robots.txt`, terms of use, licensing, and reasonable request-frequency constraints if the source changes. Source attribution does not transfer ownership of source data to this project, and External Intelligence is evidence for human review rather than a claim that a system is compromised or vulnerable.
 
-## Known Limitations
+## Design Decisions and Known Limitations
 
 - On the A2 page, NVD and CISA evidence are request-time context. Saved BIND reviews can explicitly retain timestamped External Intelligence Snapshots.
 - The 15-minute CISA cache is process-local: it disappears on restart and is not shared between workers.
@@ -138,6 +210,13 @@ The scraper extracts only the public table fields needed for a change-risk revie
 - A CVE match does not establish that the selected Affected System uses the affected product or version.
 - NVD's CVSS signal and CISA's Known Exploited Vulnerability status do not automatically raise the local Risk Level or determine approval.
 - The six IT Changes and their metadata are demonstration data, and the application is not a production change-management or approval system.
+- The BIND inspection, Ansible execution, and DNS verification adapters are
+  deterministic simulations; Docker, live Ansible execution, and production
+  infrastructure are intentionally deferred.
+- There is one implicit Operator identity and no authentication, tenancy, or
+  role-based access control.
+- Evidence retrieval is bounded field/filter search, not A4 semantic ranking or
+  a claim of exhaustive vulnerability assessment.
 
 ## Screenshots
 
@@ -157,9 +236,27 @@ The combined capture is labeled in-page: the “Guided interpretation” panel d
 
 ![Filtered Change Review Board](docs/screenshots/explore-a2-final.png)
 
-## Future Work
+### A3 saved review, retained evidence, and validation
 
-Assignment 3 can add persistent IT Changes, Risk Findings, Approval Records, Audit Trail events, and timestamped External Intelligence Snapshots. A snapshot should retain the normalized source evidence, source URLs, retrieval timestamps, selected Change Ticket, and the Operator's review context without turning external evidence into automatic approval or blocking logic.
+![Saved review retrieval controls](docs/screenshots/a3-saved-reviews.png)
+
+![Saved review detail with retained Evidence Artifact](docs/screenshots/a3-review-detail.png)
+
+![Invalid saved review filter response](docs/screenshots/a3-validation.png)
+
+The A3 submission source is [`docs/submission/a3-submission.html`](docs/submission/a3-submission.html),
+with the rendered PDF at [`docs/submission/InfraRisk-Analyzer-A3.pdf`](docs/submission/InfraRisk-Analyzer-A3.pdf).
+It documents the MySQL smoke-check procedure, persistence model, CRUD behavior,
+retained evidence, validation behavior, and current limitations. Browser captures
+are safe local demonstrations; the smoke-check output is the authoritative
+evidence for a configured CI-Keys MySQL run.
+
+## A4 Future Work
+
+A4 can add authenticated multi-Operator identity, persistent IT Changes and Risk
+Findings, role-aware review permissions, real Docker/Ansible adapters, additional
+infrastructure types, and semantic retrieval over retained evidence. Those
+capabilities are not represented as completed features in A3.
 
 ## Project Structure
 
@@ -172,10 +269,14 @@ routes/main.py               Home, Change Review Board, and intelligence routes
 services/nvd_service.py      NVD JSON acquisition and normalization
 services/cisa_kev_service.py CISA HTML acquisition, parsing, normalization, cache
 services/bind_remediation_workflow.py Stateful BIND workflow and deterministic adapters
+scripts/a3_mysql_smoke.py    Non-destructive CI-Keys MySQL CRUD smoke check
+scripts/a3_demo_server.py    Deterministic browser-demo fixture for screenshots
 templates/                   Shared, board, and External Intelligence views
 static/style.css             Responsive presentation
 tests/                       Route and service tests with mocked sources
 docs/screenshots/            Browser-verification captures
+docs/a3/                     A3 ER and application-flow diagrams
+docs/submission/             A1, A2, and A3 submission artifacts
 ```
 
 Project terminology and decisions are documented in [`CONTEXT.md`](CONTEXT.md), [`docs/adr/0002-select-infrarisk-analyzer.md`](docs/adr/0002-select-infrarisk-analyzer.md), and [`docs/adr/0003-use-nvd-and-cisa-kev-for-a2-external-intelligence.md`](docs/adr/0003-use-nvd-and-cisa-kev-for-a2-external-intelligence.md).

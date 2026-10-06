@@ -26,6 +26,18 @@
         <p>{{ review.operator_notes or 'No Operator notes recorded.' }}</p>
     </section>
     <section>
+        <h2>Evidence Artifacts</h2>
+        {% for artifact in review.evidence_artifacts %}
+        <article class="saved-evidence">
+            <h3>{{ artifact.title }}</h3>
+            <p>{{ artifact.description }}</p>
+            <p><strong>Source:</strong> {{ artifact.source }}{% if artifact.source_data.kev %} · CISA KEV{% endif %} · <strong>CVE Identifier:</strong> {{ artifact.external_identifier }}</p>
+            <p><strong>Retrieved:</strong> {{ artifact.retrieved_at }} · <strong>Created:</strong> {{ artifact.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</p>
+            <a href="{{ artifact.source_url }}">Read source record</a>
+        </article>
+        {% else %}<p>No retained Evidence Artifacts.</p>{% endfor %}
+    </section>
+    <section>
         <h2>Audit Trail</h2>
         <ol>{% for event in review.audit_events %}<li><strong>{{ event.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</strong> — {{ event.message }}</li>{% endfor %}</ol>
     </section>

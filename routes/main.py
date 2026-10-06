@@ -40,6 +40,21 @@ from services.nvd_service import (
 
 RISK_RANK = {"High": 0, "Medium": 1, "Low": 2}
 CHANGE_TYPES = ("Firewall", "DNS", "Access", "Patching", "Deployment", "Server Config")
+SAVED_REVIEW_STAGES = (
+    "setup", "inspect", "identify", "explain", "build", "review", "approve",
+    "apply", "verify", "conclude", "recover", "verify-restored", "complete-ready",
+    "recovered-ready", "complete", "complete-recovered",
+)
+SAVED_REVIEW_OUTCOMES = {
+    "completed": "Completed",
+    "recovered": "Recovered",
+    "in-progress": "In progress",
+}
+EVIDENCE_SOURCES = {"NVD": "NVD", "CISA KEV": "CISA KEV"}
+EVIDENCE_TYPES = {
+    "vulnerability": "Vulnerability record",
+    "known-exploitation": "Known exploitation enrichment",
+}
 REVIEW_QUESTIONS = ("affected", "serious", "action")
 REVIEW_FIELD_LIMITS = {
     "title": REVIEW_TITLE_MAX_LENGTH,
@@ -50,6 +65,39 @@ DATABASE_RECOVERY_MESSAGE = (
     "The saved review could not be changed. Your previous data is still available; "
     "please try again."
 )
+
+
+def _saved_review_filter(request_args, name, allowed, *, aliases=()):
+    value = next(
+        (request_args.get(key, "").strip() for key in (name, *aliases) if request_args.get(key, "").strip()),
+        "",
+    )
+    if value and value not in allowed:
+        abort(400, description=f"Unknown saved review filter: {name}.")
+    return value
+
+
+def _evidence_type(artifact):
+    return "known-exploitation" if artifact.source_data.get("kev") else "vulnerability"
+
+
+def _evidence_sources(artifact):
+    sources = {artifact.source}
+    if artifact.source_data.get("kev"):
+        sources.add("CISA KEV")
+    return sources
+
+
+def _matches_evidence(artifact, source, evidence_type, cve, query):
+    if source and source not in _evidence_sources(artifact):
+        return False
+    if evidence_type and _evidence_type(artifact) != evidence_type:
+        return False
+    if cve and artifact.external_identifier.upper() != cve.upper():
+        return False
+    if query and query.casefold() not in f"{artifact.title} {artifact.description}".casefold():
+        return False
+    return True
 
 
 def validate_review_metadata(form):
@@ -166,7 +214,63 @@ def register_routes(app):
         reviews = db.session.scalars(
             db.select(ChangeRiskReview).order_by(ChangeRiskReview.created_at.desc())
         ).all()
-        return render_template("saved_reviews.html", reviews=reviews)
+        stage = _saved_review_filter(
+            request.args, "stage", SAVED_REVIEW_STAGES, aliases=("workflow_stage",)
+        )
+        outcome = _saved_review_filter(
+            request.args, "outcome", tuple(SAVED_REVIEW_OUTCOMES)
+        )
+        source = _saved_review_filter(request.args, "source", tuple(EVIDENCE_SOURCES))
+        evidence_type = _saved_review_filter(
+            request.args, "evidence_type", tuple(EVIDENCE_TYPES)
+        )
+        cve = request.args.get("cve", "").strip().upper()
+        query = request.args.get("q", "").strip()
+
+        results = []
+        for review in reviews:
+            if stage and review.workflow_stage != stage:
+                continue
+            if outcome == "in-progress" and review.outcome is not None:
+                continue
+            if outcome and outcome != "in-progress" and review.outcome != outcome:
+                continue
+            review_text_matches = not query or query.casefold() in (
+                f"{review.title} {review.description}"
+            ).casefold()
+            matching_evidence = [
+                artifact
+                for artifact in review.evidence_artifacts
+                if _matches_evidence(artifact, source, evidence_type, cve, query)
+            ]
+            evidence_filters_active = any((source, evidence_type, cve))
+            if not review_text_matches and not matching_evidence:
+                continue
+            if evidence_filters_active and not matching_evidence:
+                continue
+            results.append(
+                {
+                    "review": review,
+                    "evidence": matching_evidence if query or evidence_filters_active else review.evidence_artifacts,
+                }
+            )
+
+        return render_template(
+            "saved_reviews.html",
+            reviews=results,
+            selected_filters={
+                "stage": stage,
+                "outcome": outcome,
+                "source": source,
+                "evidence_type": evidence_type,
+                "cve": cve,
+                "q": query,
+            },
+            review_stages=SAVED_REVIEW_STAGES,
+            review_outcomes=SAVED_REVIEW_OUTCOMES,
+            evidence_sources=EVIDENCE_SOURCES,
+            evidence_types=EVIDENCE_TYPES,
+        )
 
     @app.route("/reviews/new", methods=("GET", "POST"))
     def start_bind_review():

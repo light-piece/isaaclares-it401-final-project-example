@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import re
 
 import pytest
@@ -6,7 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app import create_app
 from extensions import db
-from models import AuditEvent, ChangeRiskReview, ControlledScenario
+from models import AuditEvent, ChangeRiskReview, ControlledScenario, EvidenceArtifact
 from services.controlled_bind_scenario import BIND_SCENARIO
 
 
@@ -191,6 +192,131 @@ def test_saved_review_interface_exposes_create_read_edit_and_delete_actions(clie
     assert b"Delete review" in saved_reviews.data
     assert b"Edit review" in detail.data
     assert b"Delete review" in detail.data
+
+
+def add_evidence(review_id, *, title, description, cve, kev=False):
+    source_data = {
+        "description": description,
+        "source_url": f"https://nvd.nist.gov/vuln/detail/{cve}",
+        "retrieved_at": "2026-10-01T12:00:00+00:00",
+        "cvss_version": "3.1",
+        "cvss_score": "7.5",
+        "cvss_severity": "HIGH",
+    }
+    if kev:
+        source_data["kev"] = {
+            "vulnerability_name": "Known exploited example",
+            "source_url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+        }
+    db.session.add(
+        EvidenceArtifact(
+            review_id=review_id,
+            title=title,
+            description=description,
+            source="NVD",
+            source_url=source_data["source_url"],
+            external_identifier=cve,
+            retrieved_at=source_data["retrieved_at"],
+            created_at=datetime(2026, 10, 1, 12, tzinfo=timezone.utc),
+            source_data=source_data,
+            query_context={"vendor": "ISC", "product": "BIND", "version": "9.18.24"},
+            match_scope="exact-version",
+        )
+    )
+
+
+def test_saved_reviews_support_combined_review_and_evidence_filters(app, client):
+    completed = create_review(client, "Completed resolver review")
+    recovered = create_review(client, "Recovered resolver review")
+    completed_id = completed.headers["Location"].rsplit("/", 1)[-1]
+    recovered_id = recovered.headers["Location"].rsplit("/", 1)[-1]
+    with app.app_context():
+        completed_review = db.session.get(ChangeRiskReview, completed_id)
+        recovered_review = db.session.get(ChangeRiskReview, recovered_id)
+        completed_review.workflow_stage = "complete"
+        completed_review.outcome = "completed"
+        recovered_review.workflow_stage = "complete-recovered"
+        recovered_review.outcome = "recovered"
+        add_evidence(
+            completed_id,
+            title="BIND recursion CVE",
+            description="A vulnerability affecting recursive DNS service.",
+            cve="CVE-2026-1111",
+            kev=True,
+        )
+        add_evidence(
+            recovered_id,
+            title="Other resolver CVE",
+            description="A different issue in the resolver.",
+            cve="CVE-2026-2222",
+        )
+        db.session.commit()
+
+    response = client.get(
+        "/reviews?stage=complete&outcome=completed&source=CISA+KEV"
+        "&evidence_type=known-exploitation&cve=CVE-2026-1111"
+    )
+
+    assert response.status_code == 200
+    assert b"Completed resolver review" in response.data
+    assert b"Recovered resolver review" not in response.data
+    assert b"CVE-2026-1111" in response.data
+    assert b"Retrieved: 2026-10-01T12:00:00+00:00" in response.data
+    assert b'value="complete" selected' in response.data
+    assert b'value="completed" selected' in response.data
+    assert b'value="CISA KEV" selected' in response.data
+    assert b'value="known-exploitation" selected' in response.data
+
+
+def test_saved_reviews_searches_review_and_evidence_text_and_handles_empty_results(
+    app, client
+):
+    first = create_review(client, "Resolver review for campus DNS")
+    second = create_review(client, "Patch review for web servers")
+    first_id = first.headers["Location"].rsplit("/", 1)[-1]
+    second_id = second.headers["Location"].rsplit("/", 1)[-1]
+    with app.app_context():
+        add_evidence(
+            first_id,
+            title="BIND recursion evidence",
+            description="Observed recursive DNS behavior in the lab.",
+            cve="CVE-2026-3333",
+        )
+        add_evidence(
+            second_id,
+            title="Web server evidence",
+            description="Observed package behavior on the web tier.",
+            cve="CVE-2026-4444",
+        )
+        db.session.commit()
+
+    evidence_match = client.get("/reviews?q=recursive+DNS")
+    assert b"Resolver review for campus DNS" in evidence_match.data
+    assert b"Patch review for web servers" not in evidence_match.data
+
+    review_match = client.get("/reviews?q=campus+DNS")
+    assert b"Resolver review for campus DNS" in review_match.data
+    assert b"Patch review for web servers" not in review_match.data
+
+    empty = client.get("/reviews?q=no+such+review+or+evidence")
+    assert empty.status_code == 200
+    assert b"No saved reviews match those filters." in empty.data
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "stage=unknown",
+        "outcome=unknown",
+        "source=unknown",
+        "evidence_type=unknown",
+    ],
+)
+def test_saved_reviews_reject_invalid_filter_values(client, query):
+    response = client.get(f"/reviews?{query}")
+
+    assert response.status_code == 400
+    assert b"Unknown saved review filter" in response.data
 
 
 def test_operator_can_edit_review_metadata_without_overriding_workflow_records(

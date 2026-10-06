@@ -88,7 +88,12 @@ def test_session_round_trip_and_successful_review_rendering(client):
     assert b"Remediation Plan ready for impact review" in response.data
     assert b"ISC BIND 9 Configuration Reference" in response.data
 
-    post_action(client, "review")
+    post_action(
+        client,
+        "review",
+        expected_impact="authoritative-available-recursion-refused",
+        rollback_confirmation="reviewed",
+    )
     post_action(client, "approve", confirmation="local-lab")
     response = post_action(client, "apply")
     assert b"registered remediation completed" in response.data

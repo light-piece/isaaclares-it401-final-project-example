@@ -122,7 +122,13 @@ def advance_to_build(workflow):
 
 def advance_to_verification(workflow):
     page = advance_to_plan(workflow)
-    page = submit_action(workflow, page, "review").page
+    page = submit_action(
+        workflow,
+        page,
+        "review",
+        expected_impact="authoritative-available-recursion-refused",
+        rollback_confirmation="reviewed",
+    ).page
     page = submit_action(
         workflow, page, "approve", confirmation="local-lab"
     ).page
@@ -150,6 +156,51 @@ def test_happy_path_is_sequenced_entirely_by_offered_actions():
     assert page.completion_title == "Change-Risk Review complete"
     assert page.actions.keys() == {"reset"}
     assert any("Change-Risk Review completed" in item for item in page.audit_trail)
+
+
+def test_approval_requires_impact_and_rollback_review_before_it_is_available():
+    workflow = make_workflow()
+    page = advance_to_plan(workflow)
+
+    rejected = submit_action(workflow, page, "review")
+
+    assert rejected.accepted is False
+    assert rejected.status_code == 422
+    assert "expected impact" in rejected.page.error
+    assert set(rejected.page.actions) == {"review", "reset"}
+
+    reviewed = submit_action(
+        workflow,
+        page,
+        "review",
+        expected_impact="authoritative-available-recursion-refused",
+        rollback_confirmation="reviewed",
+    )
+
+    assert reviewed.accepted is True
+    assert set(reviewed.page.actions) == {"approve", "reset"}
+    assert reviewed.page.saved_review["expected_impact"] == (
+        "authoritative-available-recursion-refused"
+    )
+    assert reviewed.page.saved_review["rollback_reviewed"] is True
+
+
+def test_approval_creates_a_scoped_approval_record():
+    workflow = make_workflow()
+    reviewed = submit_action(
+        workflow,
+        advance_to_plan(workflow),
+        "review",
+        expected_impact="authoritative-available-recursion-refused",
+        rollback_confirmation="reviewed",
+    ).page
+    approved = submit_action(
+        workflow, reviewed, "approve", confirmation="local-lab"
+    ).page
+
+    assert approved.saved_review["approval_record"]["scope"] == "controlled local lab"
+    assert approved.saved_review["approval_record"]["status"] == "approved"
+    assert approved.saved_review["approved"] is True
 
 
 def test_validation_rejection_preserves_safe_values_without_advancing():
@@ -285,7 +336,13 @@ def test_unregistered_command_does_not_reach_adapter_or_advance():
     ansible = RecordingAnsible()
     workflow = make_workflow(ansible=ansible)
     page = advance_to_plan(workflow)
-    page = submit_action(workflow, page, "review").page
+    page = submit_action(
+        workflow,
+        page,
+        "review",
+        expected_impact="authoritative-available-recursion-refused",
+        rollback_confirmation="reviewed",
+    ).page
     page = submit_action(workflow, page, "approve", confirmation="local-lab").page
 
     rejected = submit_action(workflow, page, "apply", command="sh arbitrary.sh")
@@ -307,7 +364,13 @@ def test_registered_apply_receives_the_approved_remediation_plan():
     ansible = RecordingAnsible()
     workflow = make_workflow(ansible=ansible)
     page = advance_to_plan(workflow)
-    page = submit_action(workflow, page, "review").page
+    page = submit_action(
+        workflow,
+        page,
+        "review",
+        expected_impact="authoritative-available-recursion-refused",
+        rollback_confirmation="reviewed",
+    ).page
     page = submit_action(
         workflow, page, "approve", confirmation="local-lab"
     ).page

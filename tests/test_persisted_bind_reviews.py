@@ -445,6 +445,59 @@ def test_inspection_and_audit_events_survive_restart(app, client):
     assert b"Risk Finding identified" in restarted.get(detail_url).data
 
 
+def test_impact_review_and_approval_record_are_persisted_with_one_audit_transition(
+    app, client
+):
+    detail_url = create_review(client).headers["Location"]
+    workflow_url = f"{detail_url}/workflow"
+
+    workflow_action(client, workflow_url)
+    workflow_action(client, workflow_url)
+    workflow_action(client, workflow_url, finding="unrestricted-recursion")
+    workflow_action(
+        client,
+        workflow_url,
+        explanation="Unrestricted recursion allows unintended clients to abuse service capacity.",
+    )
+    workflow_action(
+        client,
+        workflow_url,
+        draft_intent="validate",
+        inventory="[dns]\nbind-lab ansible_connection=local",
+        remediation=(
+            "- hosts: dns\n  tasks:\n    - lineinfile:\n"
+            "        path: /etc/bind/named.conf.options\n"
+            "        line: 'recursion no;'\n"
+            "    - service:\n        name: bind9\n        state: reloaded"
+        ),
+        rollback_plan="Restore the saved BIND configuration, then verify recursive lookup behavior.",
+    )
+    reviewed = workflow_action(
+        client,
+        workflow_url,
+        expected_impact="authoritative-available-recursion-refused",
+        rollback_confirmation="reviewed",
+    )
+    assert b"Approve local lab change" in reviewed.data
+
+    workflow_action(client, workflow_url, confirmation="local-lab")
+
+    with app.app_context():
+        review = db.session.get(ChangeRiskReview, detail_url.rsplit("/", 1)[-1])
+        assert review.workflow_stage == "apply"
+        assert review.workflow_state["approval_record"] == {
+            "scope": "controlled local lab",
+            "status": "approved",
+            "purpose": "Run the registered BIND remediation command in the deterministic lab.",
+        }
+        assert review.workflow_state["expected_impact"] == (
+            "authoritative-available-recursion-refused"
+        )
+        approval_event = review.audit_events[-1]
+        assert approval_event.event_type == "workflow-transition"
+        assert "Local lab remediation approved" in approval_event.message
+
+
 def test_failed_workflow_commit_preserves_stage_and_audit(app, client, monkeypatch):
     detail_url = create_review(client).headers["Location"]
     workflow_url = f"{detail_url}/workflow"

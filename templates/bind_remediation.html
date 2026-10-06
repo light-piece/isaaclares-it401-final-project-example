@@ -144,15 +144,27 @@
                     <li><strong>What could break:</strong> clients incorrectly depending on this server for recursive lookup.</li>
                     <li><strong>Rollback:</strong> {{ page.remediation_plan.rollback_plan }}</li>
                 </ul>
+                <p><strong>Registered apply command:</strong> <code>{{ page.commands.apply }}</code></p>
+                <p><strong>Purpose:</strong> run the validated BIND remediation playbook in the controlled local lab.</p>
                 {% if page.actions.review %}
-                <form method="post" action="{{ action_url }}"><input type="hidden" name="action" value="{{ page.actions.review.token }}"><button class="button" type="submit">I reviewed impact and rollback</button></form>
+                <form method="post" action="{{ action_url }}" class="workflow-form">
+                    <input type="hidden" name="action" value="{{ page.actions.review.token }}">
+                    <label for="expected-impact">Expected impact</label>
+                    <select id="expected-impact" name="expected_impact" required>
+                        <option value="">Choose the expected effect</option>
+                        <option value="authoritative-available-recursion-refused" {% if page.form_values.get('expected_impact') == 'authoritative-available-recursion-refused' %}selected{% endif %}>Authoritative DNS remains available; recursive service is refused</option>
+                        <option value="all-dns-stops" {% if page.form_values.get('expected_impact') == 'all-dns-stops' %}selected{% endif %}>All DNS service stops</option>
+                    </select>
+                    <label><input type="checkbox" name="rollback_confirmation" value="reviewed" required> I reviewed the Rollback Plan and understand how the prior BIND configuration will be restored and verified.</label>
+                    <button class="button" type="submit">Record impact and rollback review</button>
+                </form>
                 {% elif page.actions.approve %}
                 <form method="post" action="{{ action_url }}" class="workflow-form">
                     <input type="hidden" name="action" value="{{ page.actions.approve.token }}">
                     <label><input type="checkbox" name="confirmation" value="local-lab" required> I approve only this controlled local lab remediation.</label>
                     <button class="button" type="submit">Approve local lab change</button>
                 </form>
-                {% else %}<p class="status-good"><strong>Approval Record:</strong> scope · controlled local lab; status · approved by the Operator. This grants no production authority.</p>{% endif %}
+                {% else %}<p class="status-good"><strong>Approval Record:</strong> scope · {{ page.saved_review.approval_record.scope if page.saved_review.approval_record else 'controlled local lab' }}; status · approved by the Operator. This grants no production authority.</p>{% endif %}
             </section>
             {% endif %}
 

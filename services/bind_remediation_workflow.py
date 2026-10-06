@@ -12,7 +12,7 @@ import shlex
 import yaml
 
 
-_STATE_VERSION = 1
+_STATE_VERSION = 2
 _APPLY_COMMAND = "ansible-playbook -i inventory.ini remediate-bind.yml"
 _ROLLBACK_COMMAND = "ansible-playbook -i inventory.ini rollback-bind.yml"
 _RESOLUTION_COMMAND = "dig @bind-lab training.example A"
@@ -158,15 +158,20 @@ class BindRemediationWorkflow:
         return SubmissionResult(self._project(next_state), True, 303)
 
     def _fresh_state(self):
-        return {"version": _STATE_VERSION, "nonce": secrets.token_urlsafe(18), "revision": 0, "phase": "setup", "lab": None, "source_facts": [], "evidence": [], "finding": None, "explanation": "", "remediation_plan": {}, "approved": False, "apply_output": "", "checks": [], "verification_interpretation": "", "conclusion": None, "rollback_output": "", "restored_check": None, "notice": "Start the controlled local lab to begin.", "audit_trail": []}
+        return {"version": _STATE_VERSION, "nonce": secrets.token_urlsafe(18), "revision": 0, "phase": "setup", "lab": None, "source_facts": [], "evidence": [], "finding": None, "explanation": "", "remediation_plan": {}, "expected_impact": "", "rollback_reviewed": False, "approval_record": None, "approved": False, "apply_output": "", "checks": [], "verification_interpretation": "", "conclusion": None, "rollback_output": "", "restored_check": None, "notice": "Start the controlled local lab to begin.", "audit_trail": []}
 
     def _normalize(self, saved_review):
         if not isinstance(saved_review, dict):
             return self._fresh_state()
-        required = {"version", "nonce", "revision", "phase", "lab", "source_facts", "evidence", "finding", "explanation", "remediation_plan", "approved", "apply_output", "checks", "verification_interpretation", "conclusion", "rollback_output", "restored_check", "notice", "audit_trail"}
+        if isinstance(saved_review, dict) and saved_review.get("version") == 1:
+            saved_review = deepcopy(saved_review)
+            saved_review.update({"version": _STATE_VERSION, "expected_impact": "", "rollback_reviewed": False, "approval_record": None})
+        required = {"version", "nonce", "revision", "phase", "lab", "source_facts", "evidence", "finding", "explanation", "remediation_plan", "expected_impact", "rollback_reviewed", "approval_record", "approved", "apply_output", "checks", "verification_interpretation", "conclusion", "rollback_output", "restored_check", "notice", "audit_trail"}
         valid_phases = {"setup", "inspect", "identify", "explain", "build", "review", "approve", "apply", "verify", "conclude", "recover", "verify-restored", "complete-ready", "recovered-ready", "complete", "complete-recovered"}
         scalar_types = {
             "explanation": str,
+            "expected_impact": str,
+            "rollback_reviewed": bool,
             "approved": bool,
             "apply_output": str,
             "verification_interpretation": str,
@@ -180,7 +185,7 @@ class BindRemediationWorkflow:
             "checks": list,
             "audit_trail": list,
         }
-        optional_types = {"lab": dict, "finding": str, "conclusion": str, "restored_check": dict}
+        optional_types = {"lab": dict, "finding": str, "conclusion": str, "restored_check": dict, "approval_record": dict}
         invalid_shape = (
             set(saved_review) != required
             or saved_review.get("version") != _STATE_VERSION
@@ -230,7 +235,7 @@ class BindRemediationWorkflow:
                 actions[name]["command"] = commands[name]
         sections = {"evidence": bool(state["evidence"]), "plan": bool(state["finding"]), "draft_form": phase == "build", "review": rank[phase] >= 3, "apply": state["approved"], "verify": bool(state["apply_output"]), "recovery": phase in {"recover", "verify-restored", "recovered-ready", "complete-recovered"}, "close": phase in {"complete-ready", "recovered-ready"}, "completion": phase in {"complete", "complete-recovered"}}
         completion_title = "Change-Risk Review complete" if phase == "complete" else "Change-Risk Review complete after recovery" if phase == "complete-recovered" else None
-        safe_keys = {"finding", "explanation", "inventory", "remediation", "rollback_plan", "confirmation", "interpretation", "conclusion"}
+        safe_keys = {"finding", "explanation", "inventory", "remediation", "rollback_plan", "confirmation", "expected_impact", "rollback_confirmation", "interpretation", "conclusion"}
         safe_values = {key: str(value) for key, value in (form_values or {}).items() if key in safe_keys}
         outcome = (
             "completed"
@@ -447,12 +452,26 @@ class BindRemediationWorkflow:
         self._record(state, "Inventory, Remediation Plan, and Rollback Plan validated")
 
     def _do_review(self, state, _fields):
+        fields = _fields
+        if fields.get("expected_impact") != "authoritative-available-recursion-refused":
+            self._reject("Select the expected impact before approval: authoritative DNS remains available while recursive service is refused.", 422)
+        if fields.get("rollback_confirmation") != "reviewed":
+            self._reject("Confirm that you reviewed the Rollback Plan before approval becomes available.", 422)
+        state["expected_impact"] = fields["expected_impact"]
+        state["rollback_reviewed"] = True
         state["phase"] = "approve"
         state["notice"] = "Impact reviewed: recursion will be restricted and bind9 reloaded; mis-scoped clients may lose recursive service. Review the Rollback Plan before approval."
         self._record(state, "Predicted impact and Rollback Plan reviewed")
 
     def _do_approve(self, state, fields):
+        if not state["expected_impact"] or not state["rollback_reviewed"]:
+            self._reject("Complete the expected impact and Rollback Plan review before creating an Approval Record.", 409)
         if fields.get("confirmation") != "local-lab": self._reject("Confirm that approval applies only to the controlled local lab.", 422)
+        state["approval_record"] = {
+            "scope": "controlled local lab",
+            "status": "approved",
+            "purpose": "Run the registered BIND remediation command in the deterministic lab.",
+        }
         state["approved"], state["phase"] = True, "apply"
         state["notice"] = "Local lab remediation approved. Select the registered apply command."
         self._record(state, "Local lab remediation approved by the Operator")

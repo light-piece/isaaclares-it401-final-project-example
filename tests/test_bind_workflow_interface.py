@@ -381,6 +381,48 @@ def test_registered_apply_receives_the_approved_remediation_plan():
     assert ansible.approved_plan == VALID_PLAN
 
 
+def test_apply_persists_registered_execution_evidence():
+    workflow = make_workflow()
+    page = advance_to_verification(workflow)
+
+    evidence = page.saved_review["execution_evidence"]
+    assert evidence == {
+        "command": "ansible-playbook -i inventory.ini remediate-bind.yml",
+        "adapter_type": "DeterministicAnsibleExecutionAdapter",
+        "purpose": "Run the registered BIND remediation command in the deterministic lab.",
+        "outcome": "PLAY RECAP bind-lab : ok=3 changed=2 unreachable=0 failed=0 — recursion restricted and bind9 reloaded",
+        "controlled_simulation_disclosure": "Controlled local lab simulation; no live command executed.",
+        "executed_at": evidence["executed_at"],
+    }
+    assert evidence["executed_at"]
+
+
+def test_apply_is_unavailable_without_a_valid_approval_record():
+    workflow = make_workflow()
+    page = advance_to_plan(workflow)
+    page = submit_action(
+        workflow,
+        page,
+        "review",
+        expected_impact="authoritative-available-recursion-refused",
+        rollback_confirmation="reviewed",
+    ).page
+    page = submit_action(workflow, page, "approve", confirmation="local-lab").page
+    unapproved = dict(page.saved_review)
+    unapproved["approval_record"] = None
+    unapproved["approved"] = False
+
+    reopened = workflow.open(unapproved)
+
+    assert "apply" not in reopened.actions
+    rejected = workflow.submit(
+        unapproved,
+        {"action": workflow._token(unapproved, "apply"), "command": reopened.commands["apply"]},
+    )
+    assert rejected.accepted is False
+    assert rejected.status_code == 409
+
+
 def test_failed_verification_requires_rollback_and_restored_state_check():
     outcomes = {"recursion": False, "restored": False}
     workflow = make_workflow(

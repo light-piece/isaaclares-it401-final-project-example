@@ -498,6 +498,56 @@ def test_impact_review_and_approval_record_are_persisted_with_one_audit_transiti
         assert "Local lab remediation approved" in approval_event.message
 
 
+def test_apply_persists_execution_evidence_and_audit_transition_in_one_commit(
+    app, client
+):
+    detail_url = create_review(client).headers["Location"]
+    workflow_url = f"{detail_url}/workflow"
+
+    for fields in (
+        {},
+        {},
+        {"finding": "unrestricted-recursion"},
+        {"explanation": "Unrestricted recursion allows unintended clients to abuse service capacity."},
+        {
+            "draft_intent": "validate",
+            "inventory": "[dns]\nbind-lab ansible_connection=local",
+            "remediation": (
+                "- hosts: dns\n  tasks:\n    - lineinfile:\n"
+                "        path: /etc/bind/named.conf.options\n"
+                "        line: 'recursion no;'\n"
+                "    - service:\n        name: bind9\n        state: reloaded"
+            ),
+            "rollback_plan": "Restore the saved BIND configuration, then verify recursive lookup behavior.",
+        },
+        {
+            "expected_impact": "authoritative-available-recursion-refused",
+            "rollback_confirmation": "reviewed",
+        },
+        {"confirmation": "local-lab"},
+    ):
+        workflow_action(client, workflow_url, **fields)
+
+    applied = workflow_action(
+        client,
+        workflow_url,
+        command="ansible-playbook -i inventory.ini remediate-bind.yml",
+    )
+    assert b"Registered command" in applied.data
+    assert b"DeterministicAnsibleExecutionAdapter" in applied.data
+    assert b"Controlled local lab simulation" in applied.data
+
+    with app.app_context():
+        review = db.session.get(ChangeRiskReview, detail_url.rsplit("/", 1)[-1])
+        evidence = review.workflow_state["execution_evidence"]
+        assert evidence["command"] == "ansible-playbook -i inventory.ini remediate-bind.yml"
+        assert evidence["purpose"] == review.workflow_state["approval_record"]["purpose"]
+        assert evidence["outcome"].startswith("PLAY RECAP bind-lab")
+        assert evidence["executed_at"]
+        assert review.audit_events[-1].event_type == "workflow-transition"
+        assert "Registered remediation applied" in review.audit_events[-1].message
+
+
 def test_failed_workflow_commit_preserves_stage_and_audit(app, client, monkeypatch):
     detail_url = create_review(client).headers["Location"]
     workflow_url = f"{detail_url}/workflow"

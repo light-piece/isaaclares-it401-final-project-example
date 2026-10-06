@@ -12,7 +12,7 @@ import shlex
 import yaml
 
 
-_STATE_VERSION = 2
+_STATE_VERSION = 3
 _APPLY_COMMAND = "ansible-playbook -i inventory.ini remediate-bind.yml"
 _ROLLBACK_COMMAND = "ansible-playbook -i inventory.ini rollback-bind.yml"
 _RESOLUTION_COMMAND = "dig @bind-lab training.example A"
@@ -158,15 +158,18 @@ class BindRemediationWorkflow:
         return SubmissionResult(self._project(next_state), True, 303)
 
     def _fresh_state(self):
-        return {"version": _STATE_VERSION, "nonce": secrets.token_urlsafe(18), "revision": 0, "phase": "setup", "lab": None, "source_facts": [], "evidence": [], "finding": None, "explanation": "", "remediation_plan": {}, "expected_impact": "", "rollback_reviewed": False, "approval_record": None, "approved": False, "apply_output": "", "checks": [], "verification_interpretation": "", "conclusion": None, "rollback_output": "", "restored_check": None, "notice": "Start the controlled local lab to begin.", "audit_trail": []}
+        return {"version": _STATE_VERSION, "nonce": secrets.token_urlsafe(18), "revision": 0, "phase": "setup", "lab": None, "source_facts": [], "evidence": [], "finding": None, "explanation": "", "remediation_plan": {}, "expected_impact": "", "rollback_reviewed": False, "approval_record": None, "approved": False, "apply_output": "", "execution_evidence": None, "checks": [], "verification_interpretation": "", "conclusion": None, "rollback_output": "", "restored_check": None, "notice": "Start the controlled local lab to begin.", "audit_trail": []}
 
     def _normalize(self, saved_review):
         if not isinstance(saved_review, dict):
             return self._fresh_state()
-        if isinstance(saved_review, dict) and saved_review.get("version") == 1:
+        prior_version = saved_review.get("version") if isinstance(saved_review, dict) else None
+        if prior_version in {1, 2}:
             saved_review = deepcopy(saved_review)
-            saved_review.update({"version": _STATE_VERSION, "expected_impact": "", "rollback_reviewed": False, "approval_record": None})
-        required = {"version", "nonce", "revision", "phase", "lab", "source_facts", "evidence", "finding", "explanation", "remediation_plan", "expected_impact", "rollback_reviewed", "approval_record", "approved", "apply_output", "checks", "verification_interpretation", "conclusion", "rollback_output", "restored_check", "notice", "audit_trail"}
+            saved_review.update({"version": _STATE_VERSION, "execution_evidence": None})
+            if prior_version == 1:
+                saved_review.update({"expected_impact": "", "rollback_reviewed": False, "approval_record": None})
+        required = {"version", "nonce", "revision", "phase", "lab", "source_facts", "evidence", "finding", "explanation", "remediation_plan", "expected_impact", "rollback_reviewed", "approval_record", "approved", "apply_output", "execution_evidence", "checks", "verification_interpretation", "conclusion", "rollback_output", "restored_check", "notice", "audit_trail"}
         valid_phases = {"setup", "inspect", "identify", "explain", "build", "review", "approve", "apply", "verify", "conclude", "recover", "verify-restored", "complete-ready", "recovered-ready", "complete", "complete-recovered"}
         scalar_types = {
             "explanation": str,
@@ -185,7 +188,7 @@ class BindRemediationWorkflow:
             "checks": list,
             "audit_trail": list,
         }
-        optional_types = {"lab": dict, "finding": str, "conclusion": str, "restored_check": dict, "approval_record": dict}
+        optional_types = {"lab": dict, "finding": str, "conclusion": str, "restored_check": dict, "approval_record": dict, "execution_evidence": dict}
         invalid_shape = (
             set(saved_review) != required
             or saved_review.get("version") != _STATE_VERSION
@@ -209,7 +212,7 @@ class BindRemediationWorkflow:
         return deepcopy(saved_review)
 
     def _available_action_names(self, state):
-        actions = {"setup": ("start",), "inspect": ("inspect",), "identify": ("identify",), "explain": ("explain",), "build": ("draft",), "review": ("review",), "approve": ("approve",), "apply": ("apply",), "verify": ("verify-resolution" if not state["checks"] else "verify-recursion",), "conclude": ("conclude",), "recover": ("rollback",), "verify-restored": ("verify-restored",), "complete-ready": ("complete",), "recovered-ready": ("complete",), "complete": (), "complete-recovered": ()}
+        actions = {"setup": ("start",), "inspect": ("inspect",), "identify": ("identify",), "explain": ("explain",), "build": ("draft",), "review": ("review",), "approve": ("approve",), "apply": (("apply",) if self._has_valid_approval(state) else ()), "verify": ("verify-resolution" if not state["checks"] else "verify-recursion",), "conclude": ("conclude",), "recover": ("rollback",), "verify-restored": ("verify-restored",), "complete-ready": ("complete",), "recovered-ready": ("complete",), "complete": (), "complete-recovered": ()}
         return (*actions[state["phase"]], "reset")
 
     def _token(self, state, action_name):
@@ -252,6 +255,17 @@ class BindRemediationWorkflow:
     @staticmethod
     def _record(state, event):
         state["audit_trail"].append(f'{datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")} — {event}')
+
+    @staticmethod
+    def _has_valid_approval(state):
+        approval = state.get("approval_record")
+        return (
+            state.get("approved") is True
+            and isinstance(approval, dict)
+            and approval.get("scope") == "controlled local lab"
+            and approval.get("status") == "approved"
+            and approval.get("purpose") == "Run the registered BIND remediation command in the deterministic lab."
+        )
 
     @staticmethod
     def _reject(message, status_code=409):
@@ -477,13 +491,24 @@ class BindRemediationWorkflow:
         self._record(state, "Local lab remediation approved by the Operator")
 
     def _do_apply(self, state, fields):
+        if not self._has_valid_approval(state):
+            self._reject("Apply is unavailable until a valid local Approval Record authorizes this controlled lab action.", 409)
         if fields.get("command") != _APPLY_COMMAND:
             self._reject("Select the registered apply command; arbitrary commands are not allowed.", 422)
-        state["apply_output"] = self._adapter_call(
+        outcome = self._adapter_call(
             self._ansible.apply,
             deepcopy(state["remediation_plan"]),
             validator=self._validate_execution_output,
         )
+        state["apply_output"] = outcome
+        state["execution_evidence"] = {
+            "command": _APPLY_COMMAND,
+            "adapter_type": type(self._ansible).__name__,
+            "purpose": state["approval_record"]["purpose"],
+            "outcome": outcome,
+            "executed_at": datetime.now(timezone.utc).isoformat(),
+            "controlled_simulation_disclosure": "Controlled local lab simulation; no live command executed.",
+        }
         state["phase"] = "verify"
         state["notice"] = "The registered remediation completed. Playbook success is not proof of system health; run both DNS checks."
         self._record(state, f"Registered remediation applied with {_APPLY_COMMAND}")

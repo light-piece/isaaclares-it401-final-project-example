@@ -182,7 +182,19 @@
                     <select id="apply-command" name="command"><option value="">Choose</option><option value="{{ page.commands.apply }}">{{ page.commands.apply }}</option><option value="ansible all -m shell">ansible all -m shell</option></select>
                     <button class="button" type="submit">Run registered remediation</button>
                 </form>
-                {% else %}<pre><code>{{ page.apply_output }}</code></pre>{% endif %}
+                {% else %}
+                <pre><code>{{ page.apply_output }}</code></pre>
+                {% if page.saved_review.execution_evidence %}
+                <dl class="execution-evidence">
+                    <dt>Registered command</dt><dd><code>{{ page.saved_review.execution_evidence.command }}</code></dd>
+                    <dt>Adapter</dt><dd>{{ page.saved_review.execution_evidence.adapter_type }}</dd>
+                    <dt>Purpose</dt><dd>{{ page.saved_review.execution_evidence.purpose }}</dd>
+                    <dt>Outcome recorded</dt><dd>{{ page.saved_review.execution_evidence.outcome }}</dd>
+                    <dt>Executed</dt><dd>{{ page.saved_review.execution_evidence.executed_at }}</dd>
+                    <dt>Disclosure</dt><dd>{{ page.saved_review.execution_evidence.controlled_simulation_disclosure }}</dd>
+                </dl>
+                {% endif %}
+                {% endif %}
             </section>
             {% endif %}
 

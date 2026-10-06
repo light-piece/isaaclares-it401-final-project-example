@@ -340,6 +340,39 @@ class BindRemediationWorkflow:
             raise TypeError("Invalid verification result")
         return deepcopy(result)
 
+    @staticmethod
+    def _verification_interpretation(fields, check):
+        interpretation = str(fields.get("interpretation", "")).strip()
+        if len(interpretation) < 20:
+            BindRemediationWorkflow._reject(
+                "Interpret the observed verification evidence before recording the check.",
+                422,
+            )
+        lowered = interpretation.lower()
+        required_terms = {
+            "Resolution check": ("resolution", "answer", "dns"),
+            "Recursion check": ("recurs",),
+            "Restored-state verification": ("restor", "previous", "prior"),
+        }[check["name"]]
+        if not any(term in lowered for term in required_terms):
+            BindRemediationWorkflow._reject(
+                "Connect the interpretation to the verification question and observed evidence.",
+                422,
+            )
+        return interpretation
+
+    def _record_verification_check(self, operation, fields):
+        check = self._adapter_call(operation, validator=self._validate_check)
+        interpretation = self._verification_interpretation(fields, check)
+        check.update(
+            {
+                "interpretation": interpretation,
+                "result": "pass" if check["passed"] else "fail",
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+        )
+        return check
+
     def _do_start(self, state, _fields):
         state["lab"] = self._adapter_call(
             self._inspection.start, validator=self._validate_lab
@@ -516,8 +549,8 @@ class BindRemediationWorkflow:
     def _do_verify_resolution(self, state, fields):
         if fields.get("command") != _RESOLUTION_COMMAND:
             self._reject("Select the registered normal DNS resolution command.", 422)
-        check = self._adapter_call(
-            self._verification.verify_resolution, validator=self._validate_check
+        check = self._record_verification_check(
+            self._verification.verify_resolution, fields
         )
         state["checks"] = [check]
         state["notice"] = "Resolution evidence recorded. Run the recursion-specific check next."
@@ -526,8 +559,8 @@ class BindRemediationWorkflow:
     def _do_verify_recursion(self, state, fields):
         if fields.get("command") != _RECURSION_COMMAND:
             self._reject("Select the registered recursion-specific verification command.", 422)
-        check = self._adapter_call(
-            self._verification.verify_recursion, validator=self._validate_check
+        check = self._record_verification_check(
+            self._verification.verify_recursion, fields
         )
         state["checks"].append(check)
         state["phase"] = "conclude"
@@ -539,6 +572,13 @@ class BindRemediationWorkflow:
         if conclusion not in {"pass", "fail"}: self._reject("Record an explicit pass or fail conclusion.", 422)
         interpretation, lowered = str(fields.get("interpretation", "")).strip(), str(fields.get("interpretation", "")).strip().lower()
         if not (len(interpretation) >= 30 and any(word in lowered for word in ("resolution", "answer")) and "recurs" in lowered): self._reject("Interpret both the normal resolution evidence and the recursion evidence before recording a conclusion.", 422)
+        if len(state["checks"]) != 2 or not all(
+            all(key in check for key in ("command", "expected", "observed", "interpretation", "result", "timestamp"))
+            and isinstance(check["interpretation"], str)
+            and check["interpretation"].strip()
+            for check in state["checks"]
+        ):
+            self._reject("Run and interpret both required Verification Checks before recording a conclusion.", 409)
         if conclusion == "pass" and not all(check["passed"] for check in state["checks"]): self._reject("The observed evidence includes a failed check, so the review cannot conclude pass.", 422)
         state["conclusion"], state["verification_interpretation"] = conclusion, interpretation
         state["phase"] = "complete-ready" if conclusion == "pass" else "recover"
@@ -560,8 +600,8 @@ class BindRemediationWorkflow:
     def _do_verify_restored(self, state, fields):
         if fields.get("command") != _RESTORE_COMMAND:
             self._reject("Select the registered restored-state verification command.", 422)
-        state["restored_check"] = self._adapter_call(
-            self._verification.verify_restored, validator=self._validate_check
+        state["restored_check"] = self._record_verification_check(
+            self._verification.verify_restored, fields
         )
         if state["restored_check"]["passed"]:
             state["phase"], state["notice"] = "recovered-ready", "Restored-state verification passed; the recovered review can now be completed."

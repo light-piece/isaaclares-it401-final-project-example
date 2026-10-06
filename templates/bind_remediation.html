@@ -205,13 +205,13 @@
                 {% for check in page.checks %}
                 <article class="verification-result {{ 'passed' if check.passed else 'failed' }}">
                     <h3>{{ check.name }} {{ 'passed' if check.passed else 'failed' }}</h3>
-                    <dl><dt>Command</dt><dd><code>{{ check.command }}</code></dd><dt>Expected evidence</dt><dd>{{ check.expected }}</dd><dt>Observed evidence</dt><dd>{{ check.observed }}</dd></dl>
+                    <dl><dt>Command</dt><dd><code>{{ check.command }}</code></dd><dt>Expected evidence</dt><dd>{{ check.expected }}</dd><dt>Observed evidence</dt><dd>{{ check.observed }}</dd><dt>Operator interpretation</dt><dd>{{ check.interpretation }}</dd><dt>Result</dt><dd>{{ check.result }}</dd><dt>Timestamp</dt><dd>{{ check.timestamp }}</dd></dl>
                 </article>
                 {% endfor %}
                 {% if page.actions['verify-resolution'] %}
-                <form method="post" action="{{ action_url }}"><input type="hidden" name="action" value="{{ page.actions['verify-resolution'].token }}"><input type="hidden" name="command" value="{{ page.commands['verify-resolution'] }}"><p><code>{{ page.commands['verify-resolution'] }}</code></p><button class="button" type="submit">Run normal DNS resolution check</button></form>
+                <form method="post" action="{{ action_url }}" class="workflow-form"><input type="hidden" name="action" value="{{ page.actions['verify-resolution'].token }}"><input type="hidden" name="command" value="{{ page.commands['verify-resolution'] }}"><p><code>{{ page.commands['verify-resolution'] }}</code></p><label for="resolution-interpretation">Interpret the availability evidence</label><textarea id="resolution-interpretation" name="interpretation" rows="3" required>{{ page.form_values.get('interpretation', '') }}</textarea><button class="button" type="submit">Run normal DNS resolution check</button></form>
                 {% elif page.actions['verify-recursion'] %}
-                <form method="post" action="{{ action_url }}"><input type="hidden" name="action" value="{{ page.actions['verify-recursion'].token }}"><input type="hidden" name="command" value="{{ page.commands['verify-recursion'] }}"><p><code>{{ page.commands['verify-recursion'] }}</code></p><button class="button" type="submit">Run recursion-specific check</button></form>
+                <form method="post" action="{{ action_url }}" class="workflow-form"><input type="hidden" name="action" value="{{ page.actions['verify-recursion'].token }}"><input type="hidden" name="command" value="{{ page.commands['verify-recursion'] }}"><p><code>{{ page.commands['verify-recursion'] }}</code></p><label for="recursion-interpretation">Interpret the recursion evidence</label><textarea id="recursion-interpretation" name="interpretation" rows="3" required>{{ page.form_values.get('interpretation', '') }}</textarea><button class="button" type="submit">Run recursion-specific check</button></form>
                 {% elif page.actions.conclude %}
                 <form method="post" action="{{ action_url }}" class="workflow-form">
                     <input type="hidden" name="action" value="{{ page.actions.conclude.token }}">
@@ -232,10 +232,10 @@
                 <form method="post" action="{{ action_url }}"><input type="hidden" name="action" value="{{ page.actions.rollback.token }}"><select name="command"><option value="">Choose rollback command</option><option value="{{ page.commands.rollback }}">{{ page.commands.rollback }}</option><option value="ansible-playbook unsafe.yml">ansible-playbook unsafe.yml</option></select><button class="button" type="submit">Run registered rollback</button></form>
                 {% else %}<pre><code>{{ page.rollback_output }}</code></pre>{% endif %}
                 {% if page.actions['verify-restored'] %}
-                <form method="post" action="{{ action_url }}"><input type="hidden" name="action" value="{{ page.actions['verify-restored'].token }}"><input type="hidden" name="command" value="{{ page.commands['verify-restored'] }}"><p><code>{{ page.commands['verify-restored'] }}</code></p><button class="button" type="submit">Verify restored state</button></form>
+                <form method="post" action="{{ action_url }}" class="workflow-form"><input type="hidden" name="action" value="{{ page.actions['verify-restored'].token }}"><input type="hidden" name="command" value="{{ page.commands['verify-restored'] }}"><p><code>{{ page.commands['verify-restored'] }}</code></p><label for="restored-interpretation">Interpret the restored-state evidence</label><textarea id="restored-interpretation" name="interpretation" rows="3" required>{{ page.form_values.get('interpretation', '') }}</textarea><button class="button" type="submit">Verify restored state</button></form>
                 {% endif %}
                 {% if page.restored_check %}
-                <p class="{{ 'status-good' if page.restored_check.passed else 'status-bad' }}"><strong>{{ page.restored_check.name }} {{ 'passed' if page.restored_check.passed else 'failed' }}:</strong> {{ page.restored_check.observed }}</p>
+                <div class="{{ 'status-good' if page.restored_check.passed else 'status-bad' }}"><strong>{{ page.restored_check.name }} {{ page.restored_check.result }}</strong><dl><dt>Command</dt><dd><code>{{ page.restored_check.command }}</code></dd><dt>Expected evidence</dt><dd>{{ page.restored_check.expected }}</dd><dt>Observed evidence</dt><dd>{{ page.restored_check.observed }}</dd><dt>Operator interpretation</dt><dd>{{ page.restored_check.interpretation }}</dd><dt>Timestamp</dt><dd>{{ page.restored_check.timestamp }}</dd></dl></div>
                 {% endif %}
             </section>
             {% endif %}

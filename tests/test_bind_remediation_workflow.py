@@ -99,8 +99,8 @@ def test_session_round_trip_and_successful_review_rendering(client):
     assert b"registered remediation completed" in response.data
     assert b"ansible-playbook -i inventory.ini remediate-bind.yml" in response.data
 
-    post_action(client, "verify-resolution")
-    post_action(client, "verify-recursion")
+    post_action(client, "verify-resolution", interpretation="The expected DNS answer remains available.")
+    post_action(client, "verify-recursion", interpretation="The recursion request is refused and unrestricted recursion is unavailable.")
     response = post_action(
         client, "conclude", conclusion="pass", interpretation=PASS_INTERPRETATION
     )

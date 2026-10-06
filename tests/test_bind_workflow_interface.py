@@ -140,9 +140,19 @@ def test_happy_path_is_sequenced_entirely_by_offered_actions():
     page = advance_to_verification(workflow)
 
     assert set(page.actions) == {"verify-resolution", "reset"}
-    page = submit_action(workflow, page, "verify-resolution").page
+    page = submit_action(
+        workflow,
+        page,
+        "verify-resolution",
+        interpretation="The expected authoritative resolution answer is available.",
+    ).page
     assert set(page.actions) == {"verify-recursion", "reset"}
-    page = submit_action(workflow, page, "verify-recursion").page
+    page = submit_action(
+        workflow,
+        page,
+        "verify-recursion",
+        interpretation="The recursion request is refused, so unrestricted recursion is unavailable.",
+    ).page
     result = submit_action(
         workflow,
         page,
@@ -156,6 +166,34 @@ def test_happy_path_is_sequenced_entirely_by_offered_actions():
     assert page.completion_title == "Change-Risk Review complete"
     assert page.actions.keys() == {"reset"}
     assert any("Change-Risk Review completed" in item for item in page.audit_trail)
+
+
+def test_verification_requires_an_interpretation_and_persists_each_check_record():
+    workflow = make_workflow()
+    page = advance_to_verification(workflow)
+
+    rejected = submit_action(workflow, page, "verify-resolution")
+
+    assert rejected.accepted is False
+    assert rejected.status_code == 422
+    assert "interpret" in rejected.page.error.lower()
+    assert rejected.page.saved_review["checks"] == []
+
+    accepted = submit_action(
+        workflow,
+        page,
+        "verify-resolution",
+        interpretation="The expected authoritative resolution answer is available.",
+    )
+    check = accepted.page.saved_review["checks"][0]
+
+    assert check["command"] == page.commands["verify-resolution"]
+    assert check["expected"]
+    assert check["observed"]
+    assert check["interpretation"] == "The expected authoritative resolution answer is available."
+    assert check["result"] == "pass"
+    assert check["passed"] is True
+    assert check["timestamp"]
 
 
 def test_approval_requires_impact_and_rollback_review_before_it_is_available():
@@ -429,8 +467,8 @@ def test_failed_verification_requires_rollback_and_restored_state_check():
         verification=DeterministicDnsVerificationAdapter(lambda: outcomes)
     )
     page = advance_to_verification(workflow)
-    page = submit_action(workflow, page, "verify-resolution").page
-    page = submit_action(workflow, page, "verify-recursion").page
+    page = submit_action(workflow, page, "verify-resolution", interpretation="The expected DNS answer remains available.").page
+    page = submit_action(workflow, page, "verify-recursion", interpretation="The recursion request is refused and unrestricted recursion is unavailable.").page
     page = submit_action(
         workflow,
         page,
@@ -448,11 +486,19 @@ def test_failed_verification_requires_rollback_and_restored_state_check():
 
     page = submit_action(workflow, page, "rollback").page
     failed_restore = submit_action(workflow, page, "verify-restored")
+    assert failed_restore.accepted is False
+    assert "interpret" in failed_restore.page.error.lower()
+    failed_restore = submit_action(
+        workflow,
+        page,
+        "verify-restored",
+        interpretation="The prior recursive behavior is not restored yet.",
+    )
     assert failed_restore.page.restored_check["passed"] is False
     assert "verify-restored" in failed_restore.page.actions
 
     outcomes["restored"] = True
-    page = submit_action(workflow, failed_restore.page, "verify-restored").page
+    page = submit_action(workflow, failed_restore.page, "verify-restored", interpretation="The prior recursive behavior is restored in the lab.").page
     page = submit_action(workflow, page, "complete").page
     assert page.completion_title == "Change-Risk Review complete after recovery"
     assert any("Rollback applied" in event for event in page.audit_trail)

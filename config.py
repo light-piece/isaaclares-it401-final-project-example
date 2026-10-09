@@ -25,6 +25,7 @@ class Config:
     AI_SERVICE_API_KEY = os.environ.get("AI_SERVICE_API_KEY")
     AI_EXPLANATION_PROVIDER = None
     PROTOTYPE_MODE = os.environ.get("PROTOTYPE_MODE") == "1"
+    BIND_ADAPTER_MODE = os.environ.get("BIND_ADAPTER_MODE", "deterministic")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     DATABASE_REQUIRED = False
 

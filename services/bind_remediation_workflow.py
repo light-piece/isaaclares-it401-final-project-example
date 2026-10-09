@@ -27,7 +27,7 @@ class DeterministicLabInspectionAdapter:
         return {"systems": [
             {"name": "bind-lab", "role": "Affected System · BIND DNS server", "address": "172.28.0.2:53/udp"},
             {"name": "dns-client", "role": "DNS verification client", "address": "172.28.0.3"},
-        ], "summary": "Controlled deterministic local lab is ready."}
+        ], "summary": "Controlled deterministic local lab is ready.", "execution_mode": "deterministic simulation", "production_authority": "none"}
 
     def inspect(self):
         captured_at = datetime.now(timezone.utc).isoformat()
@@ -272,7 +272,10 @@ class BindRemediationWorkflow:
             and isinstance(approval, dict)
             and approval.get("scope") == "controlled local lab"
             and approval.get("status") == "approved"
-            and approval.get("purpose") == "Run the registered BIND remediation command in the deterministic lab."
+            and approval.get("purpose") in {
+                "Run the registered BIND remediation command in the deterministic lab.",
+                "Run the registered BIND remediation command in the real local Docker lab.",
+            }
         )
 
     @staticmethod
@@ -284,7 +287,11 @@ class BindRemediationWorkflow:
             result = operation(*args)
             return validator(result) if validator else result
         except Exception as exc:
-            raise _ExpectedRejection("The workflow adapter could not complete that action. No workflow gate was advanced; review the local service and try again.", 503) from exc
+            message = getattr(exc, "user_message", None) or (
+                "The workflow adapter could not complete that action. No workflow gate was advanced; "
+                "review the local service and try again."
+            )
+            raise _ExpectedRejection(message, 503) from exc
 
     @staticmethod
     def _has_string_fields(record, fields):
@@ -539,10 +546,15 @@ class BindRemediationWorkflow:
         if not state["expected_impact"] or not state["rollback_reviewed"]:
             self._reject("Complete the expected impact and Rollback Plan review before creating an Approval Record.", 409)
         if fields.get("confirmation") != "local-lab": self._reject("Confirm that approval applies only to the controlled local lab.", 422)
+        purpose = getattr(
+            self._ansible,
+            "approval_purpose",
+            "Run the registered BIND remediation command in the deterministic lab.",
+        )
         state["approval_record"] = {
             "scope": "controlled local lab",
             "status": "approved",
-            "purpose": "Run the registered BIND remediation command in the deterministic lab.",
+            "purpose": purpose,
         }
         state["approved"], state["phase"] = True, "apply"
         state["notice"] = "Local lab remediation approved. Select the registered apply command."
@@ -565,7 +577,7 @@ class BindRemediationWorkflow:
             "purpose": state["approval_record"]["purpose"],
             "outcome": outcome,
             "executed_at": datetime.now(timezone.utc).isoformat(),
-            "controlled_simulation_disclosure": "Controlled local lab simulation; no live command executed.",
+            "controlled_simulation_disclosure": getattr(self._ansible, "disclosure", "Controlled local lab simulation; no live command executed."),
         }
         state["phase"] = "verify"
         state["notice"] = "The registered remediation completed. Playbook success is not proof of system health; run both DNS checks."
@@ -621,10 +633,10 @@ class BindRemediationWorkflow:
         state["rollback_evidence"] = {
             "command": _ROLLBACK_COMMAND,
             "adapter_type": type(self._ansible).__name__,
-            "purpose": "Restore the saved BIND configuration in the deterministic lab.",
+            "purpose": "Restore the saved BIND configuration in the real local Docker lab." if hasattr(self._ansible, "approval_purpose") else "Restore the saved BIND configuration in the deterministic lab.",
             "outcome": state["rollback_output"],
             "executed_at": datetime.now(timezone.utc).isoformat(),
-            "controlled_simulation_disclosure": "Controlled local lab simulation; no live command executed.",
+            "controlled_simulation_disclosure": getattr(self._ansible, "disclosure", "Controlled local lab simulation; no live command executed."),
         }
         state["phase"] = "verify-restored"
         state["notice"] = "The registered rollback completed. Recovery is not successful remediation; verify the restored state before closing the review."

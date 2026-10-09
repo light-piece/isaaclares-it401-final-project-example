@@ -112,6 +112,7 @@ CISA KEV is queried only for selected CVEs. An exact match enriches the NVD arti
 | `CISA_KEV_URL` | No | Overrides the CISA catalog URL for testing; defaults to the public catalog webpage. |
 | `SECRET_KEY` | No for the demonstration | Flask secret configuration; the development default must be replaced for a deployed service. |
 | `PROTOTYPE_MODE` | No | Set to `1` only to expose the throwaway visual prototype route. |
+| `BIND_ADAPTER_MODE` | No | `deterministic` (default) keeps application tests offline; set to `local-docker` to register the checked-in Docker BIND lab. |
 
 `API_KEY` and `AI_SERVICE_API_KEY` remain legacy configuration names and are not used by the A3 workflow. Copy `.env.example` to `.env`, add the NVD key, and keep `.env` uncommitted. The current app also accepts equivalent exported shell variables.
 
@@ -153,6 +154,19 @@ python3 -m pytest -q
 ```
 
 The tests mock external responses and therefore do not require a network connection or real credential.
+
+To run the real local BIND lab, install Docker Desktop, select the registered
+adapter, and start the application. The first start builds the two local
+containers under `lab/bind/`; it does not contact production infrastructure:
+
+```bash
+export BIND_ADAPTER_MODE=local-docker
+python app.py
+```
+
+The deterministic adapter remains the default for application-level tests and
+offline demonstrations. Both modes use the same workflow gates, registered
+commands, Evidence Artifacts, outcomes, persistence, and Audit Trail.
 
 Run the non-destructive MySQL CRUD smoke check after configuring `DATABASE_URL`:
 

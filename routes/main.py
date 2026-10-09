@@ -24,6 +24,11 @@ from services.bind_remediation_workflow import (
     DeterministicDnsVerificationAdapter,
     DeterministicLabInspectionAdapter,
 )
+from services.docker_bind_lab import (
+    DockerAnsibleExecutionAdapter,
+    DockerDnsVerificationAdapter,
+    DockerLabInspectionAdapter,
+)
 from services.explanation_service import GroundedExplanationService
 from services.cisa_kev_service import CisaKevService, CisaKevSourceError
 from services.controlled_bind_scenario import (
@@ -136,12 +141,24 @@ def commit_database_changes():
 
 def register_routes(app):
     register_intelligence_routes(app)
+    if app.config.get("BIND_ADAPTER_MODE") == "local-docker":
+        bind_adapters = (
+            DockerLabInspectionAdapter(),
+            DockerAnsibleExecutionAdapter(),
+            DockerDnsVerificationAdapter(),
+        )
+    else:
+        bind_adapters = (
+            DeterministicLabInspectionAdapter(),
+            DeterministicAnsibleExecutionAdapter(),
+            DeterministicDnsVerificationAdapter(
+                lambda: app.config.get("BIND_VERIFICATION_OUTCOMES", {})
+            ),
+        )
     app.extensions["bind_remediation_workflow"] = BindRemediationWorkflow(
-        inspection=DeterministicLabInspectionAdapter(),
-        ansible=DeterministicAnsibleExecutionAdapter(),
-        verification=DeterministicDnsVerificationAdapter(
-            lambda: app.config.get("BIND_VERIFICATION_OUTCOMES", {})
-        ),
+        inspection=bind_adapters[0],
+        ansible=bind_adapters[1],
+        verification=bind_adapters[2],
         explanation=GroundedExplanationService(app.config.get("AI_EXPLANATION_PROVIDER")),
     )
 

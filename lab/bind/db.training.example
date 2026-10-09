@@ -1,0 +1,7 @@
+$TTL 300
+@ IN SOA ns.training.example. hostmaster.training.example. (
+    1 3600 600 86400 300
+)
+@ IN NS ns.training.example.
+ns IN A 192.0.2.1
+@ IN A 192.0.2.53

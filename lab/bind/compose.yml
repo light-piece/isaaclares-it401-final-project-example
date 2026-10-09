@@ -1,0 +1,27 @@
+services:
+  bind-lab:
+    build: .
+    hostname: bind-lab
+    networks:
+      lab:
+        aliases: [bind-lab]
+    expose:
+      - "53/udp"
+      - "53/tcp"
+    healthcheck:
+      test: ["CMD", "dig", "@127.0.0.1", "training.example", "A"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  dns-client:
+    image: ubuntu:24.04
+    command: ["/bin/sh", "-c", "apt-get update -qq && apt-get install -y -qq --no-install-recommends dnsutils >/dev/null && sleep infinity"]
+    networks: [lab]
+    depends_on:
+      bind-lab:
+        condition: service_healthy
+
+networks:
+  lab:
+    name: infrarisk-bind-lab

@@ -9,7 +9,7 @@
         <p class="eyebrow">Controlled learning simulation · Local lab only</p>
         <h1>Guided BIND Remediation</h1>
         <p>Inspect evidence, form a Risk Finding, write a bounded Remediation Plan, verify DNS behavior, and recover safely if verification fails.</p>
-        <p class="bind-boundary"><strong>This is a controlled local lab, not a production approval system.</strong> Approval here authorizes only the registered deterministic lab action. It never changes an existing IT Change’s manually assigned Risk Level.</p>
+        <p class="bind-boundary"><strong>This is a controlled local lab, not a production approval system.</strong> Approval here authorizes only the registered local adapter action. It never changes an existing IT Change’s manually assigned Risk Level.</p>
     </header>
 
     <ol class="bind-progress" aria-label="Remediation workflow stages">
@@ -27,12 +27,13 @@
                 <p class="eyebrow">01 · Setup and systems</p>
                 <h2>Start a bounded DNS lab</h2>
                 {% if page.actions.start %}
-                <p>The deterministic adapter models one intentionally misconfigured BIND server and one DNS verification client without touching production infrastructure.</p>
+                <p>The registered adapter starts one intentionally misconfigured BIND server and one DNS verification client without touching production infrastructure.</p>
                 <form method="post" action="{{ action_url }}">
                     <input type="hidden" name="action" value="{{ page.actions.start.token }}">
                     <button class="button" type="submit">Start controlled local lab</button>
                 </form>
                 {% else %}
+                <p><strong>Execution mode:</strong> {{ page.lab.execution_mode }} · <strong>Production authority:</strong> {{ page.lab.production_authority }}</p>
                 <p>dns-client sends DNS queries to bind-lab on port 53. The BIND server returns responses; the client supplies the observed DNS behavior.</p>
                 <div class="system-grid">
                     {% for system in page.lab.systems %}

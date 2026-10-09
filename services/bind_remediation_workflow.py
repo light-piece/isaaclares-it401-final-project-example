@@ -11,8 +11,10 @@ import shlex
 
 import yaml
 
+from services.explanation_service import GroundedExplanationService, UnsafeExplanationError
 
-_STATE_VERSION = 4
+
+_STATE_VERSION = 5
 _APPLY_COMMAND = "ansible-playbook -i inventory.ini remediate-bind.yml"
 _ROLLBACK_COMMAND = "ansible-playbook -i inventory.ini rollback-bind.yml"
 _RESOLUTION_COMMAND = "dig @bind-lab training.example A"
@@ -123,16 +125,17 @@ class _ExpectedRejection(Exception):
 class BindRemediationWorkflow:
     """Authority for sequencing, policy, recovery, and presentation of a BIND review."""
 
-    def __init__(self, inspection, ansible, verification, token_secret=None):
+    def __init__(self, inspection, ansible, verification, token_secret=None, explanation=None):
         self._inspection = inspection
         self._ansible = ansible
         self._verification = verification
         self._token_secret = token_secret or secrets.token_bytes(32)
+        self._explanation = explanation or GroundedExplanationService()
 
     def open(self, saved_review):
         return self._project(self._normalize(saved_review))
 
-    def submit(self, saved_review, submitted_fields):
+    def submit(self, saved_review, submitted_fields, explanation_context=None):
         state = self._normalize(saved_review)
         fields = dict(submitted_fields or {})
         submitted_token = fields.get("action")
@@ -151,25 +154,29 @@ class BindRemediationWorkflow:
             if action_name == "reset":
                 next_state = self._fresh_state()
             else:
-                getattr(self, f"_do_{action_name.replace('-', '_')}")(next_state, fields)
+                handler = getattr(self, f"_do_{action_name.replace('-', '_')}")
+                if action_name == "explain":
+                    handler(next_state, fields, explanation_context)
+                else:
+                    handler(next_state, fields)
                 next_state["revision"] += 1
         except _ExpectedRejection as exc:
             return self._rejected(state, exc.message, exc.status_code, fields)
         return SubmissionResult(self._project(next_state), True, 303)
 
     def _fresh_state(self):
-        return {"version": _STATE_VERSION, "nonce": secrets.token_urlsafe(18), "revision": 0, "phase": "setup", "lab": None, "source_facts": [], "evidence": [], "finding": None, "explanation": "", "remediation_plan": {}, "expected_impact": "", "rollback_reviewed": False, "approval_record": None, "approved": False, "apply_output": "", "execution_evidence": None, "checks": [], "verification_interpretation": "", "conclusion": None, "rollback_output": "", "rollback_evidence": None, "restored_check": None, "notice": "Start the controlled local lab to begin.", "audit_trail": []}
+        return {"version": _STATE_VERSION, "nonce": secrets.token_urlsafe(18), "revision": 0, "phase": "setup", "lab": None, "source_facts": [], "evidence": [], "finding": None, "explanation": "", "explanation_metadata": {}, "remediation_plan": {}, "expected_impact": "", "rollback_reviewed": False, "approval_record": None, "approved": False, "apply_output": "", "execution_evidence": None, "checks": [], "verification_interpretation": "", "conclusion": None, "rollback_output": "", "rollback_evidence": None, "restored_check": None, "notice": "Start the controlled local lab to begin.", "audit_trail": []}
 
     def _normalize(self, saved_review):
         if not isinstance(saved_review, dict):
             return self._fresh_state()
         prior_version = saved_review.get("version") if isinstance(saved_review, dict) else None
-        if prior_version in {1, 2, 3}:
+        if prior_version in {1, 2, 3, 4}:
             saved_review = deepcopy(saved_review)
-            saved_review.update({"version": _STATE_VERSION, "execution_evidence": None, "rollback_evidence": None})
+            saved_review.update({"version": _STATE_VERSION, "execution_evidence": None, "rollback_evidence": None, "explanation_metadata": {}})
             if prior_version == 1:
                 saved_review.update({"expected_impact": "", "rollback_reviewed": False, "approval_record": None})
-        required = {"version", "nonce", "revision", "phase", "lab", "source_facts", "evidence", "finding", "explanation", "remediation_plan", "expected_impact", "rollback_reviewed", "approval_record", "approved", "apply_output", "execution_evidence", "checks", "verification_interpretation", "conclusion", "rollback_output", "rollback_evidence", "restored_check", "notice", "audit_trail"}
+        required = {"version", "nonce", "revision", "phase", "lab", "source_facts", "evidence", "finding", "explanation", "explanation_metadata", "remediation_plan", "expected_impact", "rollback_reviewed", "approval_record", "approved", "apply_output", "execution_evidence", "checks", "verification_interpretation", "conclusion", "rollback_output", "rollback_evidence", "restored_check", "notice", "audit_trail"}
         valid_phases = {"setup", "inspect", "identify", "explain", "build", "review", "approve", "apply", "verify", "conclude", "recover", "verify-restored", "complete-ready", "recovered-ready", "complete", "complete-recovered"}
         scalar_types = {
             "explanation": str,
@@ -187,6 +194,7 @@ class BindRemediationWorkflow:
             "remediation_plan": dict,
             "checks": list,
             "audit_trail": list,
+            "explanation_metadata": dict,
         }
         optional_types = {"lab": dict, "finding": str, "conclusion": str, "restored_check": dict, "approval_record": dict, "execution_evidence": dict, "rollback_evidence": dict}
         invalid_shape = (
@@ -396,12 +404,29 @@ class BindRemediationWorkflow:
         state["notice"] = "Risk Finding identified: unrestricted recursion. Explain the consequence before drafting a Mitigation."
         self._record(state, "Risk Finding identified as unrestricted DNS recursion")
 
-    def _do_explain(self, state, fields):
-        explanation = str(fields.get("explanation", "")).strip()
-        lowered = explanation.lower()
-        if not (any(word in lowered for word in ("unintended", "unauthorized", "any client")) and any(word in lowered for word in ("abuse", "amplification", "capacity", "resource")) and "recurs" in lowered):
-            self._reject("Explain that unrestricted recursion serves unintended clients and can be abused or consume capacity. Connect that consequence to recursive lookups.", 422)
-        state["explanation"], state["phase"] = explanation, "build"
+    def _do_explain(self, state, fields, explanation_context=None):
+        context = {
+            "source_facts": state["source_facts"],
+            "local_facts": state["evidence"],
+            "finding": state["finding"],
+            "registered_commands": {
+                "apply": _APPLY_COMMAND,
+                "verify_resolution": _RESOLUTION_COMMAND,
+                "verify_recursion": _RECURSION_COMMAND,
+                "rollback": _ROLLBACK_COMMAND,
+                "verify_restored": _RESTORE_COMMAND,
+            },
+            "verification_checks": state["checks"],
+            "rollback_plan": state["remediation_plan"].get("rollback_plan", ""),
+            **(explanation_context or {}),
+        }
+        try:
+            generated = self._explanation.generate(context)
+        except UnsafeExplanationError as exc:
+            self._reject(str(exc), 422)
+        state["explanation"] = generated["summary"]
+        state["explanation_metadata"] = generated
+        state["phase"] = "build"
         state["notice"] = "Consequence explained. Manually write the inventory, Remediation Plan, and Rollback Plan."
         self._record(state, "Operator explained the consequence of unrestricted recursion")
 

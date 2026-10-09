@@ -23,6 +23,7 @@ class Config:
         "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
     )
     AI_SERVICE_API_KEY = os.environ.get("AI_SERVICE_API_KEY")
+    AI_EXPLANATION_PROVIDER = None
     PROTOTYPE_MODE = os.environ.get("PROTOTYPE_MODE") == "1"
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     DATABASE_REQUIRED = False

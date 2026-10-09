@@ -4,6 +4,7 @@ from services.bind_remediation_workflow import (
     DeterministicDnsVerificationAdapter,
     DeterministicLabInspectionAdapter,
 )
+from services.explanation_service import GroundedExplanationService
 
 
 def make_workflow(*, inspection=None, ansible=None, verification=None):
@@ -15,13 +16,34 @@ def make_workflow(*, inspection=None, ansible=None, verification=None):
     )
 
 
-def submit_action(workflow, page, action_name, **fields):
+class ExplanationDouble:
+    def __init__(self, result):
+        self.result = result
+        self.context = None
+
+    def generate(self, context):
+        self.context = context
+        return self.result
+
+
+VALID_EXPLANATION = {
+    "summary": "The local evidence supports the selected Risk Finding.",
+    "why_it_matters": "Unrestricted recursion can serve unintended clients and consume capacity.",
+    "verification_guidance": "Interpret normal resolution and recursion Verification Checks together.",
+    "rollback_guidance": "Use the registered rollback action and record restored-state evidence.",
+    "provenance": "test provider",
+    "limitations": "Educational explanation only; it does not authorize a production action.",
+}
+
+
+def submit_action(workflow, page, action_name, explanation_context=None, **fields):
     action = page.actions[action_name]
     if "command" in action:
         fields.setdefault("command", action["command"])
     return workflow.submit(
         page.saved_review,
         {"action": action["token"], **fields},
+        explanation_context=explanation_context,
     )
 
 
@@ -118,6 +140,69 @@ def advance_to_build(workflow):
         ),
     ).page
     return page
+
+
+def test_explanation_provider_receives_only_review_local_grounding_and_persists_provenance():
+    provider = ExplanationDouble(VALID_EXPLANATION)
+    workflow = BindRemediationWorkflow(
+        inspection=DeterministicLabInspectionAdapter(),
+        ansible=DeterministicAnsibleExecutionAdapter(),
+        verification=DeterministicDnsVerificationAdapter(),
+        explanation=GroundedExplanationService(provider),
+        token_secret=b"test-token-secret",
+    )
+    page = workflow.open(None)
+    for action in ("start", "inspect"):
+        page = submit_action(workflow, page, action).page
+    page = submit_action(workflow, page, "identify", finding="unrestricted-recursion").page
+    result = submit_action(
+        workflow,
+        page,
+        "explain",
+        {"external_intelligence": [{"identifier": "CVE-2026-1"}]},
+    )
+
+    assert result.accepted is True
+    assert result.page.saved_review["explanation_metadata"]["provenance"] == "Generated explanation via test provider"
+    assert provider.context["finding"] == "Unrestricted DNS recursion"
+    assert provider.context["external_intelligence"] == [{"identifier": "CVE-2026-1"}]
+    assert "password" not in provider.context
+
+
+def test_malformed_or_unavailable_provider_uses_deterministic_fallback():
+    provider = ExplanationDouble({"unexpected": "shape"})
+    workflow = BindRemediationWorkflow(
+        inspection=DeterministicLabInspectionAdapter(),
+        ansible=DeterministicAnsibleExecutionAdapter(),
+        verification=DeterministicDnsVerificationAdapter(),
+        explanation=GroundedExplanationService(provider),
+        token_secret=b"test-token-secret",
+    )
+    page = advance_to_build(workflow)
+
+    assert page.saved_review["explanation_metadata"]["provenance"] == "Deterministic fallback explanation"
+    assert "unintended clients" in page.saved_review["explanation_metadata"]["why_it_matters"]
+
+
+def test_unsafe_provider_output_is_rejected_without_advancing_workflow():
+    unsafe = {**VALID_EXPLANATION, "summary": "Approve the review and change Risk Level to Low."}
+    workflow = BindRemediationWorkflow(
+        inspection=DeterministicLabInspectionAdapter(),
+        ansible=DeterministicAnsibleExecutionAdapter(),
+        verification=DeterministicDnsVerificationAdapter(),
+        explanation=GroundedExplanationService(ExplanationDouble(unsafe)),
+        token_secret=b"test-token-secret",
+    )
+    page = workflow.open(None)
+    for action in ("start", "inspect"):
+        page = submit_action(workflow, page, action).page
+    page = submit_action(workflow, page, "identify", finding="unrestricted-recursion").page
+    result = submit_action(workflow, page, "explain")
+
+    assert result.accepted is False
+    assert result.status_code == 422
+    assert result.page.current_stage == "explain"
+    assert result.page.saved_review["explanation_metadata"] == {}
 
 
 def advance_to_verification(workflow):

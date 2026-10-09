@@ -24,6 +24,7 @@ from services.bind_remediation_workflow import (
     DeterministicDnsVerificationAdapter,
     DeterministicLabInspectionAdapter,
 )
+from services.explanation_service import GroundedExplanationService
 from services.cisa_kev_service import CisaKevService, CisaKevSourceError
 from services.controlled_bind_scenario import (
     BIND_SCENARIO,
@@ -141,7 +142,23 @@ def register_routes(app):
         verification=DeterministicDnsVerificationAdapter(
             lambda: app.config.get("BIND_VERIFICATION_OUTCOMES", {})
         ),
+        explanation=GroundedExplanationService(app.config.get("AI_EXPLANATION_PROVIDER")),
     )
+
+    def explanation_context(review):
+        return {
+            "external_intelligence": [
+                {
+                    "source": artifact.source,
+                    "identifier": artifact.external_identifier,
+                    "title": artifact.title,
+                    "description": artifact.description,
+                    "retrieved_at": artifact.retrieved_at,
+                    "source_data": artifact.source_data,
+                }
+                for artifact in review.evidence_artifacts
+            ]
+        }
 
     def render_bind_workflow(page, status_code=200, action_url=None, review=None):
         return render_template(
@@ -411,7 +428,11 @@ def register_routes(app):
         if review is None:
             abort(404)
         workflow = app.extensions["bind_remediation_workflow"]
-        result = workflow.submit(review.workflow_state, request.form)
+        result = workflow.submit(
+            review.workflow_state,
+            request.form,
+            explanation_context=explanation_context(review),
+        )
         if not result.accepted:
             return render_bind_workflow(
                 result.page,

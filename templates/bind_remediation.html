@@ -99,13 +99,22 @@
             <section class="workflow-panel">
                 <p class="eyebrow">03 · Explain and build</p>
                 <h2>Connect evidence to a bounded Mitigation</h2>
+                {% if page.saved_review.explanation_metadata %}
+                <div class="explanation-card">
+                    <p><strong>Generated explanation</strong></p>
+                    <p>{{ page.saved_review.explanation_metadata.why_it_matters }}</p>
+                    <p><strong>Verification meaning:</strong> {{ page.saved_review.explanation_metadata.verification_guidance }}</p>
+                    <p><strong>Rollback meaning:</strong> {{ page.saved_review.explanation_metadata.rollback_guidance }}</p>
+                    <p class="field-help"><strong>Provenance:</strong> {{ page.saved_review.explanation_metadata.provenance }} · <strong>Limitation:</strong> {{ page.saved_review.explanation_metadata.limitations }}</p>
+                </div>
+                {% endif %}
                 {% if page.actions.explain %}
                 <form method="post" action="{{ action_url }}" class="workflow-form">
                     <input type="hidden" name="action" value="{{ page.actions.explain.token }}">
-                    <label for="explanation">Why does unrestricted recursion matter?</label>
-                    <textarea id="explanation" name="explanation" rows="5" required>{{ page.form_values.get('explanation', '') }}</textarea>
-                    <p class="field-help">Explain who can use the service, how recursive lookups may be abused, and the operational consequence.</p>
-                    <button class="button" type="submit">Submit explanation</button>
+                    <label for="explanation">Why does unrestricted recursion matter? Optional Operator teaching note</label>
+                    <textarea id="explanation" name="explanation" rows="5">{{ page.form_values.get('explanation', '') }}</textarea>
+                    <p class="field-help">The grounded explanation is generated from the persisted evidence. This note cannot change the Risk Finding or workflow.</p>
+                    <button class="button" type="submit">Generate grounded explanation</button>
                 </form>
                 {% else %}
                 <blockquote>{{ page.explanation }}</blockquote>

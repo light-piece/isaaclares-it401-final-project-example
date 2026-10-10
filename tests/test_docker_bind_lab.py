@@ -2,6 +2,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from services.bind_playbooks import REGISTERED_BIND_ARTIFACTS
+
 from services.docker_bind_lab import (
     DEFAULT_COMPOSE_FILE,
     DockerAnsibleExecutionAdapter,
@@ -79,9 +81,28 @@ def test_docker_execution_is_bounded_to_registered_container_operations():
     })
     adapter = DockerAnsibleExecutionAdapter(compose_file=COMPOSE, runner=runner)
 
-    assert "applied" in adapter.apply({})
-    assert "restored" in adapter.rollback({})
+    plan = {
+        "registered_artifacts": {
+            "inventory": REGISTERED_BIND_ARTIFACTS.inventory,
+            "remediation": REGISTERED_BIND_ARTIFACTS.remediation,
+            "rollback": REGISTERED_BIND_ARTIFACTS.rollback,
+        }
+    }
+    assert "applied" in adapter.apply(plan)
+    assert "restored" in adapter.rollback(plan)
     assert all("bind-lab" in call[0] for call in runner.calls)
+
+
+def test_docker_execution_rejects_unregistered_artifacts_before_touching_lab():
+    runner = DockerRunner()
+    adapter = DockerAnsibleExecutionAdapter(compose_file=COMPOSE, runner=runner)
+
+    with pytest.raises(DockerBindLabError, match="only the registered BIND"):
+        adapter.apply({"remediation": "generated.yml"})
+    with pytest.raises(DockerBindLabError, match="only the registered BIND"):
+        adapter.rollback({"rollback": "unsafe.yml"})
+
+    assert runner.calls == []
 
 
 def test_docker_failure_is_operator_readable():

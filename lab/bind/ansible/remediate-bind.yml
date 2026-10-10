@@ -1,0 +1,13 @@
+---
+- hosts: dns
+  gather_facts: false
+  tasks:
+    - name: Restrict BIND recursion
+      ansible.builtin.lineinfile:
+        path: /etc/bind/named.conf.options
+        line: "recursion no;"
+        state: present
+    - name: Reload BIND
+      ansible.builtin.service:
+        name: bind9
+        state: reloaded

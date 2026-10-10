@@ -11,6 +11,7 @@ import shlex
 
 import yaml
 
+from services.bind_playbooks import REGISTERED_BIND_ARTIFACTS
 from services.explanation_service import GroundedExplanationService, UnsafeExplanationError
 
 
@@ -238,7 +239,20 @@ class BindRemediationWorkflow:
         phase = state["phase"]
         rank = {"setup": 0, "inspect": 1, "identify": 1, "explain": 1, "build": 2, "review": 3, "approve": 3, "apply": 4, "verify": 5, "conclude": 5, "complete-ready": 5, "recover": 6, "verify-restored": 6, "recovered-ready": 6, "complete": 7, "complete-recovered": 7}
         labels = ("Setup", "Inspect", "Build", "Review", "Apply", "Verify", "Recover", "Complete")
-        commands = {"apply": _APPLY_COMMAND, "verify-resolution": _RESOLUTION_COMMAND, "verify-recursion": _RECURSION_COMMAND, "rollback": _ROLLBACK_COMMAND, "verify-restored": _RESTORE_COMMAND}
+        commands = {
+            "apply": _APPLY_COMMAND,
+            "verify-resolution": _RESOLUTION_COMMAND,
+            "verify-recursion": _RECURSION_COMMAND,
+            "rollback": _ROLLBACK_COMMAND,
+            "verify-restored": _RESTORE_COMMAND,
+            "registered_artifacts": {
+                "inventory": REGISTERED_BIND_ARTIFACTS.inventory,
+                "remediation": REGISTERED_BIND_ARTIFACTS.remediation,
+                "rollback": REGISTERED_BIND_ARTIFACTS.rollback,
+                "target": REGISTERED_BIND_ARTIFACTS.target,
+                "effect": REGISTERED_BIND_ARTIFACTS.effect,
+            },
+        }
         actions = {}
         for name in self._available_action_names(state):
             actions[name] = {"token": self._token(state, name)}
@@ -565,9 +579,16 @@ class BindRemediationWorkflow:
             self._reject("Apply is unavailable until a valid local Approval Record authorizes this controlled lab action.", 409)
         if fields.get("command") != _APPLY_COMMAND:
             self._reject("Select the registered apply command; arbitrary commands are not allowed.", 422)
+        execution_plan = deepcopy(state["remediation_plan"])
+        if getattr(self._ansible, "requires_registered_artifacts", False):
+            execution_plan["registered_artifacts"] = {
+                "inventory": REGISTERED_BIND_ARTIFACTS.inventory,
+                "remediation": REGISTERED_BIND_ARTIFACTS.remediation,
+                "rollback": REGISTERED_BIND_ARTIFACTS.rollback,
+            }
         outcome = self._adapter_call(
             self._ansible.apply,
-            deepcopy(state["remediation_plan"]),
+            execution_plan,
             validator=self._validate_execution_output,
         )
         state["apply_output"] = outcome
@@ -575,6 +596,13 @@ class BindRemediationWorkflow:
             "command": _APPLY_COMMAND,
             "adapter_type": type(self._ansible).__name__,
             "purpose": state["approval_record"]["purpose"],
+            "target": REGISTERED_BIND_ARTIFACTS.target,
+            "predicted_effect": REGISTERED_BIND_ARTIFACTS.effect,
+            "registered_artifacts": {
+                "inventory": REGISTERED_BIND_ARTIFACTS.inventory,
+                "remediation": REGISTERED_BIND_ARTIFACTS.remediation,
+                "rollback": REGISTERED_BIND_ARTIFACTS.rollback,
+            },
             "outcome": outcome,
             "executed_at": datetime.now(timezone.utc).isoformat(),
             "controlled_simulation_disclosure": getattr(self._ansible, "disclosure", "Controlled local lab simulation; no live command executed."),
@@ -625,15 +653,29 @@ class BindRemediationWorkflow:
     def _do_rollback(self, state, fields):
         if fields.get("command") != _ROLLBACK_COMMAND:
             self._reject("Select the registered rollback command; arbitrary commands are not allowed.", 422)
+        execution_plan = deepcopy(state["remediation_plan"])
+        if getattr(self._ansible, "requires_registered_artifacts", False):
+            execution_plan["registered_artifacts"] = {
+                "inventory": REGISTERED_BIND_ARTIFACTS.inventory,
+                "remediation": REGISTERED_BIND_ARTIFACTS.remediation,
+                "rollback": REGISTERED_BIND_ARTIFACTS.rollback,
+            }
         state["rollback_output"] = self._adapter_call(
             self._ansible.rollback,
-            deepcopy(state["remediation_plan"]),
+            execution_plan,
             validator=self._validate_execution_output,
         )
         state["rollback_evidence"] = {
             "command": _ROLLBACK_COMMAND,
             "adapter_type": type(self._ansible).__name__,
             "purpose": "Restore the saved BIND configuration in the real local Docker lab." if hasattr(self._ansible, "approval_purpose") else "Restore the saved BIND configuration in the deterministic lab.",
+            "target": REGISTERED_BIND_ARTIFACTS.target,
+            "predicted_effect": "restore the previous BIND configuration and verify recursive behavior",
+            "registered_artifacts": {
+                "inventory": REGISTERED_BIND_ARTIFACTS.inventory,
+                "remediation": REGISTERED_BIND_ARTIFACTS.remediation,
+                "rollback": REGISTERED_BIND_ARTIFACTS.rollback,
+            },
             "outcome": state["rollback_output"],
             "executed_at": datetime.now(timezone.utc).isoformat(),
             "controlled_simulation_disclosure": getattr(self._ansible, "disclosure", "Controlled local lab simulation; no live command executed."),

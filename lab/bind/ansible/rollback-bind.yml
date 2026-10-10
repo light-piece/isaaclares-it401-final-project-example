@@ -1,0 +1,12 @@
+---
+- hosts: dns
+  gather_facts: false
+  tasks:
+    - name: Restore the saved BIND configuration
+      ansible.builtin.copy:
+        src: /var/lib/bind/named.conf.options.baseline
+        dest: /etc/bind/named.conf.options
+    - name: Reload BIND after rollback
+      ansible.builtin.service:
+        name: bind9
+        state: reloaded

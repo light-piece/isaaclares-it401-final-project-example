@@ -155,7 +155,8 @@
                     <li><strong>Rollback:</strong> {{ page.remediation_plan.rollback_plan }}</li>
                 </ul>
                 <p><strong>Registered apply command:</strong> <code>{{ page.commands.apply }}</code></p>
-                <p><strong>Purpose:</strong> run the validated BIND remediation playbook in the controlled local lab.</p>
+                <p><strong>Registered inventory:</strong> <code>{{ page.commands.registered_artifacts.inventory }}</code>; <strong>playbook:</strong> <code>{{ page.commands.registered_artifacts.remediation }}</code></p>
+                <p><strong>Target:</strong> {{ page.commands.registered_artifacts.target }}. <strong>Predicted effect:</strong> {{ page.commands.registered_artifacts.effect }}.</p>
                 {% if page.actions.review %}
                 <form method="post" action="{{ action_url }}" class="workflow-form">
                     <input type="hidden" name="action" value="{{ page.actions.review.token }}">
@@ -183,7 +184,7 @@
                 <p class="eyebrow">05 · Registered execution</p>
                 <h2>Apply the reviewed remediation</h2>
                 <p><code>{{ page.commands.apply }}</code></p>
-                <p><strong>Purpose:</strong> use the validated inventory to run the registered BIND remediation playbook inside the local lab.</p>
+                <p><strong>Target:</strong> {{ page.commands.registered_artifacts.target }}. <strong>Effect:</strong> {{ page.commands.registered_artifacts.effect }}.</p>
                 {% if page.actions.apply %}
                 <p><strong>Status:</strong> Remediation not applied.</p>
                 <form method="post" action="{{ action_url }}">
@@ -238,7 +239,7 @@
             <section class="workflow-panel recovery-panel">
                 <p class="eyebrow">07 · Recovery</p><h2>Restore and prove the prior state</h2>
                 {% if page.actions.rollback %}
-                <p><code>{{ page.commands.rollback }}</code></p><p><strong>Purpose:</strong> restore the saved BIND configuration and reload bind9 in the controlled local lab.</p>
+                <p><code>{{ page.commands.rollback }}</code></p><p><strong>Registered inventory:</strong> <code>{{ page.commands.registered_artifacts.inventory }}</code>; <strong>rollback playbook:</strong> <code>{{ page.commands.registered_artifacts.rollback }}</code></p><p><strong>Target:</strong> {{ page.commands.registered_artifacts.target }}. <strong>Effect:</strong> restore the previous BIND configuration and verify recursive behavior.</p>
                 <form method="post" action="{{ action_url }}"><input type="hidden" name="action" value="{{ page.actions.rollback.token }}"><select name="command"><option value="">Choose rollback command</option><option value="{{ page.commands.rollback }}">{{ page.commands.rollback }}</option><option value="ansible-playbook unsafe.yml">ansible-playbook unsafe.yml</option></select><button class="button" type="submit">Run registered rollback</button></form>
                 {% else %}<pre><code>{{ page.rollback_output }}</code></pre>
                 {% if page.saved_review.rollback_evidence %}

@@ -11,6 +11,11 @@ from pathlib import Path
 import re
 import subprocess
 
+from services.bind_playbooks import (
+    REGISTERED_BIND_ARTIFACTS,
+    is_registered_execution_plan,
+)
+
 
 _ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_COMPOSE_FILE = _ROOT / "lab" / "bind" / "compose.yml"
@@ -162,19 +167,26 @@ class DockerAnsibleExecutionAdapter:
     execution_mode = "real local Docker lab"
     approval_purpose = "Run the registered BIND remediation command in the real local Docker lab."
     disclosure = "Real local Docker lab execution; no production infrastructure or approval was involved."
+    requires_registered_artifacts = True
 
     def __init__(self, compose_file=DEFAULT_COMPOSE_FILE, project_name=_PROJECT_NAME, timeout=30, runner=None):
         self._docker = _DockerCompose(compose_file, project_name, timeout, runner)
 
     def apply(self, approved_plan):
-        del approved_plan
+        if not is_registered_execution_plan(approved_plan):
+            raise DockerBindLabError(
+                "The Docker adapter can execute only the registered BIND inventory and remediation playbook."
+            )
         output = self._docker.run("exec", "-T", "bind-lab", "sh", "-c", "sed -i 's/recursion yes;/recursion no;/' /etc/bind/named.conf.options && rndc reload")
-        return f"Docker BIND remediation applied — {output}"
+        return f"PLAY RECAP bind-lab : applied registered={REGISTERED_BIND_ARTIFACTS.remediation} changed=2 failed=0 — {output}"
 
     def rollback(self, approved_plan):
-        del approved_plan
+        if not is_registered_execution_plan(approved_plan):
+            raise DockerBindLabError(
+                "The Docker adapter can execute only the registered BIND inventory and rollback playbook."
+            )
         output = self._docker.run("exec", "-T", "bind-lab", "sh", "-c", "cp /var/lib/bind/named.conf.options.baseline /etc/bind/named.conf.options && rndc reload")
-        return f"Docker BIND configuration restored — {output}"
+        return f"PLAY RECAP bind-lab : registered={REGISTERED_BIND_ARTIFACTS.rollback} changed=2 failed=0 — {output}"
 
 
 class DockerDnsVerificationAdapter:

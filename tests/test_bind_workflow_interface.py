@@ -515,6 +515,13 @@ def test_apply_persists_registered_execution_evidence():
         "purpose": "Run the registered BIND remediation command in the deterministic lab.",
         "outcome": "PLAY RECAP bind-lab : ok=3 changed=2 unreachable=0 failed=0 — recursion restricted and bind9 reloaded",
         "controlled_simulation_disclosure": "Controlled local lab simulation; no live command executed.",
+        "target": "bind-lab only, through the registered local Docker project",
+        "predicted_effect": "restrict recursion, reload bind9, and restore the saved configuration on rollback",
+        "registered_artifacts": {
+            "inventory": "lab/bind/ansible/inventory.ini",
+            "remediation": "lab/bind/ansible/remediate-bind.yml",
+            "rollback": "lab/bind/ansible/rollback-bind.yml",
+        },
         "executed_at": evidence["executed_at"],
     }
     assert evidence["executed_at"]

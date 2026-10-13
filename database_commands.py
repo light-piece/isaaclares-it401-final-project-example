@@ -18,10 +18,19 @@ def initialize_schema():
     if "operator_notes" not in review_columns:
         db.session.execute(
             text(
-                "ALTER TABLE change_risk_reviews "
-                "ADD COLUMN operator_notes TEXT NOT NULL DEFAULT ''"
+                "ALTER TABLE change_risk_reviews ADD COLUMN operator_notes TEXT"
             )
         )
+        db.session.execute(
+            text("UPDATE change_risk_reviews SET operator_notes = '' WHERE operator_notes IS NULL")
+        )
+        if db.engine.dialect.name == "mysql":
+            db.session.execute(
+                text(
+                    "ALTER TABLE change_risk_reviews "
+                    "MODIFY COLUMN operator_notes TEXT NOT NULL"
+                )
+            )
         db.session.commit()
 
 

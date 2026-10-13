@@ -19,11 +19,11 @@ def create_app(config_name=None, config_overrides=None):
         database_url = os.environ.get("DATABASE_URL", "").strip()
         if not database_url:
             raise RuntimeError(
-                "DATABASE_URL is required and must identify the CI-Keys MySQL database."
+                "DATABASE_URL is required and must identify the configured MySQL database."
             )
         if not database_url.startswith(("mysql://", "mysql+pymysql://")):
             raise RuntimeError(
-                "DATABASE_URL must be a MySQL connection URI for the CI-Keys database."
+                "DATABASE_URL must be a MySQL connection URI for the configured database."
             )
         if database_url.startswith("mysql://"):
             database_url = database_url.replace("mysql://", "mysql+pymysql://", 1)
@@ -31,7 +31,7 @@ def create_app(config_name=None, config_overrides=None):
             parsed_url = make_url(database_url)
         except (ArgumentError, ValueError) as exc:
             raise RuntimeError(
-                "DATABASE_URL must be a valid MySQL connection URI for the CI-Keys database."
+                "DATABASE_URL must be a valid MySQL connection URI for the configured database."
             ) from exc
         if not all(
             (

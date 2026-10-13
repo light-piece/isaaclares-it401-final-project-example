@@ -38,7 +38,9 @@ class ChangeRiskReview(db.Model):
     )
     title = db.Column(db.String(REVIEW_TITLE_MAX_LENGTH), nullable=False)
     description = db.Column(db.Text, nullable=False)
-    operator_notes = db.Column(db.Text, nullable=False, default="", server_default="")
+    # MySQL does not permit a database-level DEFAULT on TEXT columns.  Keep the
+    # default in SQLAlchemy so new reviews still receive an empty string.
+    operator_notes = db.Column(db.Text, nullable=False, default="")
     workflow_stage = db.Column(db.String(40), nullable=False, default="setup")
     outcome = db.Column(db.String(40))
     workflow_state = db.Column(db.JSON, nullable=False)

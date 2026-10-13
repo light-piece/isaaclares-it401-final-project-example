@@ -6,7 +6,7 @@
 
 **Review infrastructure changes before they become outages.**
 
-InfraRisk Analyzer is a Flask application for junior sysadmins, network-ops practitioners, and DevOps learners. It extends the locally stored Assignment 1 Change Review Board with persistent Change-Risk Reviews: an Operator can inspect a controlled BIND scenario, retain source-attributed External Intelligence, and resume a bounded remediation workflow from CI-Keys MySQL.
+InfraRisk Analyzer is a Flask application for junior sysadmins, network-ops practitioners, and DevOps learners. It extends the locally stored Assignment 1 Change Review Board with persistent Change-Risk Reviews: an Operator can inspect a controlled BIND scenario, retain source-attributed External Intelligence, and resume a bounded remediation workflow from MySQL. This submission was verified with the instructor-approved Aiven MySQL fallback after CI-Keys SSH access was unavailable.
 
 The application keeps source facts separate from the Operator's manually assigned Risk Level. External Intelligence informs a Change-Risk Review; it does not approve, block, or modify an IT Change.
 
@@ -106,7 +106,7 @@ CISA KEV is queried only for selected CVEs. An exact match enriches the NVD arti
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `DATABASE_URL` | Yes for development/production/A3 smoke check | CI-Keys MySQL connection URI using `mysql://` or `mysql+pymysql://`. Never commit credentials. |
+| `DATABASE_URL` | Yes for development/production/A3 smoke check | MySQL connection URI using `mysql://` or `mysql+pymysql://`. This submission uses Aiven MySQL; never commit credentials. |
 | `NVD_API_KEY` | Yes for a successful NVD lookup | Authenticates requests to NVD. Never commit a real value. |
 | `NVD_API_URL` | No | Overrides the NVD endpoint for testing; defaults to the documented NVD API 2.0 endpoint. |
 | `CISA_KEV_URL` | No | Overrides the CISA catalog URL for testing; defaults to the public catalog webpage. |
@@ -127,20 +127,22 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-For A3 development, configure the CI-Keys MySQL URI in the environment. Do not
+For A3 development, configure an approved MySQL URI in the environment. Do not
 place credentials in source code, screenshots, tests, logs, or commits. The
 application rejects SQLite and incomplete MySQL URLs outside testing:
 
 ```bash
-export DATABASE_URL='mysql+pymysql://operator:password@mysql.example/ci_keys'
+export DATABASE_URL='mysql+pymysql://operator:password@mysql.example:3306/infrarisk'
 export NVD_API_KEY='your-nvd-key'
 flask --app app init-db
 flask --app app seed-bind-scenario   # optional demo scenario
 ```
 
-The URI above is illustrative only; use the URI supplied for the CI-Keys MySQL
-service. `seed-bind-scenario` is idempotent and does not replace conflicting
-scenario data. Then start Flask:
+The URI above is illustrative only. This submission was verified with an
+instructor-approved Aiven MySQL service. For Aiven, download its CA certificate
+to the ignored `instance/ca.pem` file and append
+`?ssl_ca=/absolute/path/to/instance/ca.pem` to the URI. `seed-bind-scenario` is
+idempotent and does not replace conflicting scenario data. Then start Flask:
 
 ```bash
 export NVD_API_KEY="your-real-key"
@@ -191,7 +193,7 @@ and deletes only that record. It never drops tables or truncates data.
 - Friendly handling for invalid input, unknown Change Tickets, missing credentials, API errors, rate limiting, network failures, empty NVD results, malformed JSON, changed CISA HTML, and partial results.
 - Guided local BIND remediation from evidence inspection through a manual Ansible Remediation Plan, impact review, bounded approval, apply, DNS verification, explicit conclusion, rollback, restored-state verification, and Audit Trail.
 - Application-level workflow seam with replaceable deterministic inspection, Ansible, and DNS verification adapters.
-- CI-Keys MySQL persistence for saved Change-Risk Reviews, controlled scenarios,
+- MySQL persistence (verified with the approved Aiven fallback) for saved Change-Risk Reviews, controlled scenarios,
   workflow state, retained Evidence Artifacts, and Audit Trail events.
 - Saved review CRUD with validation, database failure recovery messaging,
   review/evidence retrieval filters, text search, and clear empty-result behavior.
@@ -263,7 +265,14 @@ with the rendered PDF at [`docs/submission/InfraRisk-Analyzer-A3.pdf`](docs/subm
 It documents the MySQL smoke-check procedure, persistence model, CRUD behavior,
 retained evidence, validation behavior, and current limitations. Browser captures
 are safe local demonstrations; the smoke-check output is the authoritative
-evidence for a configured CI-Keys MySQL run.
+evidence for the configured MySQL run.
+
+### Facilitator BIND workflow reference
+
+[`docs/a3/bind-scenario-facilitator-key.md`](docs/a3/bind-scenario-facilitator-key.md)
+contains copy/paste-ready, known-valid workflow inputs and expected DNS
+interpretations. It is a grading/reference aid; the workflow validates required
+concepts rather than requiring students to use the exact wording in the guide.
 
 ## A4 Future Work
 
@@ -283,7 +292,7 @@ routes/main.py               Home, Change Review Board, and intelligence routes
 services/nvd_service.py      NVD JSON acquisition and normalization
 services/cisa_kev_service.py CISA HTML acquisition, parsing, normalization, cache
 services/bind_remediation_workflow.py Stateful BIND workflow and deterministic adapters
-scripts/a3_mysql_smoke.py    Non-destructive CI-Keys MySQL CRUD smoke check
+scripts/a3_mysql_smoke.py    Non-destructive MySQL CRUD smoke check
 scripts/a3_demo_server.py    Deterministic browser-demo fixture for screenshots
 templates/                   Shared, board, and External Intelligence views
 static/style.css             Responsive presentation

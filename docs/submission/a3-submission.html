@@ -29,13 +29,13 @@
   <h1>InfraRisk Analyzer</h1>
   <p class="lead">Assignment 3 — persistent Change-Risk Reviews and retained Evidence Artifacts</p>
   <p><strong>Review infrastructure changes before they become outages.</strong></p>
-  <div class="callout"><strong>Scope:</strong> This is an educational local-lab application, not a production change-management or approval authority. The A3 persistence boundary is CI-Keys MySQL; the BIND adapters remain deterministic simulations.</div>
+  <div class="callout"><strong>Scope:</strong> This is an educational local-lab application, not a production change-management or approval authority. The A3 persistence boundary is MySQL, verified with the instructor-approved Aiven fallback after CI-Keys SSH access was unavailable; the BIND adapters remain deterministic simulations.</div>
 
   <h2>Project overview and users</h2>
   <p>InfraRisk Analyzer supports junior sysadmins, network-ops practitioners, and DevOps learners as they reason about a proposed infrastructure change. An Operator can create a controlled BIND Change-Risk Review, inspect evidence, write a bounded Remediation Plan, preserve the review in MySQL, and return to it later.</p>
   <div class="grid">
     <div class="card"><h3>Human decision boundary</h3><p>External Intelligence and deterministic lab observations inform the review. They do not automatically change Risk Level or approve production work.</p></div>
-    <div class="card"><h3>Persistent boundary</h3><p>SQLAlchemy stores review metadata, workflow state, Evidence Artifacts, source timestamps, and Audit Trail events in CI-Keys MySQL.</p></div>
+    <div class="card"><h3>Persistent boundary</h3><p>SQLAlchemy stores review metadata, workflow state, Evidence Artifacts, source timestamps, and Audit Trail events in MySQL.</p></div>
   </div>
 
   <h2>Persistence model and architecture</h2>
@@ -47,7 +47,7 @@
                                       ├──── 0..* EVIDENCE_ARTIFACT
                                       └──── 0..* AUDIT_EVENT
 
-Operator → Flask routes → SQLAlchemy → CI-Keys MySQL
+Operator → Flask routes → SQLAlchemy → Aiven MySQL
                       ├→ BIND workflow → deterministic adapters
                       ├→ NVD/CISA acquisition → retained Evidence Artifact
                       └→ saved-review filters → owning review detail</div>
@@ -56,7 +56,7 @@ Operator → Flask routes → SQLAlchemy → CI-Keys MySQL
   <ol>
     <li>Clone the repository and create a Python 3.10+ virtual environment.</li>
     <li>Install <code>requirements.txt</code>.</li>
-    <li>Set <code>DATABASE_URL</code> to the supplied CI-Keys MySQL URI and set <code>NVD_API_KEY</code> for source acquisition.</li>
+    <li>Set <code>DATABASE_URL</code> to an approved MySQL URI (the submission verification uses Aiven MySQL) and set <code>NVD_API_KEY</code> for source acquisition.</li>
     <li>Run <code>flask --app app init-db</code>, optionally run <code>seed-bind-scenario</code>, then start Flask.</li>
     <li>Run <code>.venv/bin/python scripts/a3_mysql_smoke.py</code> to create, update, read from a separate app instance, and delete one disposable review.</li>
   </ol>
@@ -66,10 +66,10 @@ Operator → Flask routes → SQLAlchemy → CI-Keys MySQL
   <figure><img src="../screenshots/home-a2-final.png" alt="InfraRisk Analyzer homepage"><figcaption>Homepage and product boundary. The application identifies risks and mitigations; it does not approve production changes.</figcaption></figure>
   <figure><img src="../screenshots/explore-a2-final.png" alt="Change Review Board"><figcaption>Existing Change Review Board with local demonstration IT Changes and visible Risk Signals.</figcaption></figure>
   <figure><img src="../screenshots/external-intelligence-discovery-final.png" alt="Combined NVD and CISA evidence"><figcaption>Source-attributed NVD/CISA evidence view. A retained artifact preserves source and retrieval context rather than turning it into an automatic verdict.</figcaption></figure>
-  <figure><img src="../screenshots/a3-saved-reviews.png" alt="Saved reviews with retrieval controls"><figcaption>A3 saved-review retrieval controls and a database-backed review card. The screenshot uses a deterministic local database fixture; CI-Keys MySQL persistence is verified separately by the smoke check.</figcaption></figure>
+  <figure><img src="../screenshots/a3-saved-reviews.png" alt="Saved reviews with retrieval controls"><figcaption>A3 saved-review retrieval controls and a database-backed review card. The screenshot uses a deterministic local database fixture; Aiven MySQL persistence is verified separately by the smoke check.</figcaption></figure>
   <figure><img src="../screenshots/a3-review-detail.png" alt="Saved review detail with retained Evidence Artifact"><figcaption>Review detail with CRUD links, retained Evidence Artifact source attribution, CVE Identifier, and retrieval timestamp.</figcaption></figure>
   <figure><img src="../screenshots/a3-validation.png" alt="Invalid saved review filter error"><figcaption>Validation behavior for an invalid workflow-stage filter: the route returns an explicit 400 error instead of a server traceback.</figcaption></figure>
-  <div class="callout"><strong>MySQL-backed CRUD evidence:</strong> The review pages use the same database-backed routes shown above. A configured CI-Keys run is verified by the non-destructive smoke check; its output is intentionally not reproduced with credentials or a live database snapshot.</div>
+  <div class="callout"><strong>MySQL-backed CRUD evidence:</strong> The review pages use the same database-backed routes shown above. The configured Aiven MySQL service is verified by the non-destructive smoke check; its output is intentionally not reproduced with credentials or a live database snapshot.</div>
 
   <h2>CRUD, retrieval, and validation</h2>
   <table>

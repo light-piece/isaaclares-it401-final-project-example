@@ -113,6 +113,60 @@ class AuditEvent(db.Model):
     review = db.relationship("ChangeRiskReview", back_populates="audit_events")
 
 
+class IncidentCase(db.Model):
+    """A reviewed historical public record, deliberately separate from an IT Change."""
+
+    __tablename__ = "incident_cases"
+
+    id = db.Column(db.Integer, primary_key=True)
+    source_organization = db.Column(db.String(80), nullable=False, index=True)
+    source_type = db.Column(db.String(40), nullable=False)
+    title = db.Column(db.String(240), nullable=False, index=True)
+    published_date = db.Column(db.String(40), nullable=False)
+    original_url = db.Column(db.String(500), nullable=False, unique=True)
+    retrieved_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
+    incident_type = db.Column(db.String(80), nullable=False, index=True)
+    technology = db.Column(db.String(160), nullable=False, index=True)
+    triggering_change = db.Column(db.Text, nullable=False)
+    impact = db.Column(db.Text, nullable=False)
+    cause = db.Column(db.Text, nullable=False)
+    lesson = db.Column(db.Text, nullable=False)
+    searchable_text = db.Column(db.Text, nullable=False)
+    reviewed = db.Column(db.Boolean, nullable=False, default=False, index=True)
+    availability = db.Column(db.String(30), nullable=False, default="snapshot")
+
+
+class SearchTelemetry(db.Model):
+    __tablename__ = "search_telemetry"
+
+    id = db.Column(db.Integer, primary_key=True)
+    original_query = db.Column(db.Text, nullable=False)
+    normalized_query = db.Column(db.Text, nullable=False)
+    filters = db.Column(db.JSON, nullable=False)
+    sort = db.Column(db.String(20), nullable=False)
+    page = db.Column(db.Integer, nullable=False)
+    result_count = db.Column(db.Integer, nullable=False)
+    no_results = db.Column(db.Boolean, nullable=False)
+    selected_case_id = db.Column(db.Integer, db.ForeignKey("incident_cases.id"), nullable=True)
+    selected_rank = db.Column(db.Integer, nullable=True)
+    event_type = db.Column(db.String(30), nullable=False, default="search")
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class InvestigationBrief(db.Model):
+    __tablename__ = "investigation_briefs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    incident_case_id = db.Column(db.Integer, db.ForeignKey("incident_cases.id"), nullable=False)
+    risk_finding = db.Column(db.Text, nullable=False)
+    uncertainty = db.Column(db.Text, nullable=False)
+    preventative_control = db.Column(db.Text, nullable=False)
+    missing_control = db.Column(db.Text, nullable=False)
+    next_checks = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
+    incident_case = db.relationship("IncidentCase")
+
+
 @dataclass(frozen=True)
 class ApprovalRecord:
     area: str

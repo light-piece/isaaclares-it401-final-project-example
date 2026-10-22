@@ -42,6 +42,10 @@ from services.nvd_service import (
     NvdService,
     NvdSourceError,
 )
+from services.incident_investigation import (
+    IncidentInvestigationService, SOURCE_OPTIONS, SORT_OPTIONS, TYPE_OPTIONS, pawcket,
+)
+from models import IncidentCase, InvestigationBrief
 
 
 RISK_RANK = {"High": 0, "Medium": 1, "Low": 2}
@@ -161,6 +165,7 @@ def register_routes(app):
         verification=bind_adapters[2],
         explanation=GroundedExplanationService(app.config.get("AI_EXPLANATION_PROVIDER")),
     )
+    app.extensions["incident_investigation_service"] = IncidentInvestigationService()
 
     def explanation_context(review):
         return {
@@ -188,6 +193,84 @@ def register_routes(app):
     @app.route("/")
     def index():
         return render_template("index.html")
+
+    @app.get("/prototype/investigation")
+    def investigation_prototype():
+        """Throwaway A4 product-direction prototype; intentionally not production."""
+        variant = request.args.get("variant", "A").upper()
+        if variant not in {"A", "B", "C", "D"}:
+            variant = "A"
+        return render_template("investigation_prototype.html", variant=variant)
+
+    @app.route("/investigations", methods=("GET", "POST"))
+    def investigations():
+        service = app.extensions["incident_investigation_service"]
+        if request.method == "POST":
+            case = service.ensure_aws_case()
+            session["investigation"] = {"case_id": case.id, "stage": "briefing"}
+            return redirect(url_for("investigations"), code=303)
+        state = session.get("investigation")
+        case = db.session.get(IncidentCase, state["case_id"]) if state else None
+        return render_template("investigations.html", case=case, state=state, pawcket_message=pawcket("briefing"))
+
+    @app.get("/investigations/search")
+    def investigation_search():
+        service = app.extensions["incident_investigation_service"]
+        original_query = request.args.get("q", "")
+        source = request.args.get("source", "").strip()
+        incident_type = request.args.get("incident_type", "").strip()
+        technology = request.args.get("technology", "").strip()
+        sort = request.args.get("sort", "relevance").strip()
+        try:
+            page = int(request.args.get("page", "1"))
+            result = service.search(original_query, source, incident_type, technology, sort, page)
+        except (ValueError, TypeError) as exc:
+            abort(400, description=str(exc))
+        if not result.normalized_query and not any((source, incident_type, technology)):
+            return render_template("investigation_search.html", search=None, sources=SOURCE_OPTIONS, types=TYPE_OPTIONS, sorts=SORT_OPTIONS, values=request.args, message="Enter a search term or choose a filter to browse reviewed Incident Cases."), 400
+        telemetry_ok = service.record_search(original_query, result.page, result.total, source=source, incident_type=incident_type, technology=technology, sort=sort)
+        return render_template("investigation_search.html", search=result, sources=SOURCE_OPTIONS, types=TYPE_OPTIONS, sorts=SORT_OPTIONS, values=request.args, telemetry_ok=telemetry_ok)
+
+    @app.route("/investigations/<int:case_id>", methods=("GET", "POST"))
+    def investigate_case(case_id):
+        case = db.session.get(IncidentCase, case_id)
+        if case is None:
+            abort(404)
+        state = session.get("investigation", {"case_id": case.id, "stage": "briefing"})
+        if state.get("case_id") != case.id:
+            state = {"case_id": case.id, "stage": "briefing"}
+        stage = state.get("stage", "briefing")
+        if request.method == "POST":
+            action = request.form.get("action")
+            if action == "discover":
+                stage = "discovery"
+            elif action == "inspect" and stage == "discovery":
+                stage = "lead-inspection"
+                app.extensions["incident_investigation_service"].record_activity(case.id, "lead-inspected")
+            elif action == "explain" and stage == "lead-inspection":
+                stage = "explanation"
+            elif action == "finding":
+                if request.form.get("lead_strength") != "credible":
+                    return render_template("investigate_case.html", case=case, stage="explanation", pawcket_message=pawcket("finding", weak=True), error="A weak product match cannot become a Risk Finding."), 422
+                state["risk_finding"] = "A network change can isolate dependent nodes when the redundant path lacks validated capacity."
+                state["uncertainty"] = request.form.get("uncertainty", "This public Incident Case does not prove the local Affected System is affected.").strip()
+                stage = "control"
+                app.extensions["incident_investigation_service"].record_activity(case.id, "finding-connected")
+            elif action == "control":
+                state["preventative_control"] = request.form.get("preventative_control", "Validate redundant-path capacity, stage traffic shifts, and define rollback thresholds.").strip()
+                stage = "brief-ready"
+            elif action == "brief" and stage == "brief-ready":
+                brief = InvestigationBrief(incident_case_id=case.id, risk_finding=state["risk_finding"], uncertainty=state["uncertainty"], preventative_control=state["preventative_control"], missing_control="Validated redundant-path capacity and a staged traffic-shift control were missing.", next_checks="Measure redundant-path capacity; rehearse staged traffic movement; verify rollback before the primary path changes.")
+                db.session.add(brief)
+                if not commit_database_changes():
+                    return render_template("investigate_case.html", case=case, stage=stage, pawcket_message=pawcket("control"), error=DATABASE_RECOVERY_MESSAGE), 503
+                state["brief_id"] = brief.id; stage = "complete"
+                app.extensions["incident_investigation_service"].record_activity(case.id, "brief-created")
+            state["stage"] = stage; session["investigation"] = state; session.modified = True
+            return redirect(url_for("investigate_case", case_id=case.id), code=303)
+        brief = db.session.get(InvestigationBrief, state.get("brief_id")) if state.get("brief_id") else None
+        message_stage = "control" if stage in ("brief-ready", "complete") else "explanation" if stage in ("lead-inspection", "explanation") else "briefing"
+        return render_template("investigate_case.html", case=case, stage=stage, brief=brief, pawcket_message=pawcket(message_stage))
 
     @app.route("/explore")
     def explore():

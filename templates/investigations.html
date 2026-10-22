@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Investigations · InfraRisk Analyzer{% endblock %}
+{% block content %}
+<section class="bind-workflow">
+  <div class="bind-hero"><p class="eyebrow">Mission control</p><h1>Investigate real outages. Prepare safer infrastructure changes.</h1><p>Follow a source-backed Incident Case one question at a time. This educational workflow does not approve production changes or prove local exposure.</p></div>
+  {% if case %}
+  <article class="workflow-panel"><p class="eyebrow">Active Incident Case</p><h2>{{ case.title }}</h2><p>{{ case.impact }}</p><a class="button" href="{{ url_for('investigate_case', case_id=case.id) }}">Resume investigation</a></article>
+  {% else %}
+  <form method="post" class="workflow-panel"><p class="eyebrow">First vertical slice</p><h2>AWS network traffic shift</h2><p>Open a reviewed historical AWS Incident Case about a capacity upgrade that shifted traffic to an undersized redundant network.</p><button type="submit">Start an Investigation</button></form>
+  {% endif %}
+  <aside class="audit-panel"><h2>🐈 Pawcket</h2><p>{{ pawcket_message }}</p></aside>
+</section>
+{% endblock %}

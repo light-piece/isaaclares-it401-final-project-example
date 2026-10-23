@@ -43,7 +43,7 @@ from services.nvd_service import (
     NvdSourceError,
 )
 from services.incident_investigation import (
-    IncidentImportError, IncidentInvestigationService, SOURCE_OPTIONS, SORT_OPTIONS, TYPE_OPTIONS, pawcket,
+    IncidentImportError, IncidentInvestigationService, SOURCE_OPTIONS, SOURCE_TYPE_OPTIONS, SORT_OPTIONS, TYPE_OPTIONS, pawcket,
 )
 from models import IncidentCase, InvestigationBrief
 
@@ -242,18 +242,31 @@ def register_routes(app):
         service = app.extensions["incident_investigation_service"]
         original_query = request.args.get("q", "")
         source = request.args.get("source", "").strip()
+        source_type = request.args.get("source_type", "").strip()
         incident_type = request.args.get("incident_type", "").strip()
         technology = request.args.get("technology", "").strip()
         sort = request.args.get("sort", "relevance").strip()
         try:
             page = int(request.args.get("page", "1"))
-            result = service.search(original_query, source, incident_type, technology, sort, page)
+            result = service.search(original_query, source, incident_type, technology, sort, page, source_type=source_type)
         except (ValueError, TypeError) as exc:
             abort(400, description=str(exc))
-        if not result.normalized_query and not any((source, incident_type, technology)):
-            return render_template("investigation_search.html", search=None, sources=SOURCE_OPTIONS, types=TYPE_OPTIONS, sorts=SORT_OPTIONS, values=request.args, message="Enter a search term or choose a filter to browse reviewed Incident Cases."), 400
-        telemetry_ok = service.record_search(original_query, result.page, result.total, source=source, incident_type=incident_type, technology=technology, sort=sort)
-        return render_template("investigation_search.html", search=result, sources=SOURCE_OPTIONS, types=TYPE_OPTIONS, sorts=SORT_OPTIONS, values=request.args, telemetry_ok=telemetry_ok)
+        except (SQLAlchemyError, RuntimeError):
+            db.session.rollback()
+            return render_template(
+                "investigation_search.html",
+                search=None,
+                sources=SOURCE_OPTIONS,
+                source_types=SOURCE_TYPE_OPTIONS,
+                types=TYPE_OPTIONS,
+                sorts=SORT_OPTIONS,
+                values=request.args,
+                message="The search could not be completed. Stored investigation data is still available; please try again.",
+            ), 503
+        if not result.normalized_query and not any((source, source_type, incident_type, technology)):
+            return render_template("investigation_search.html", search=None, sources=SOURCE_OPTIONS, source_types=SOURCE_TYPE_OPTIONS, types=TYPE_OPTIONS, sorts=SORT_OPTIONS, values=request.args, message="Enter a search term or choose a filter to browse reviewed Incident Cases."), 400
+        telemetry_ok = service.record_search(original_query, result.page, result.total, source=source, source_type=source_type, incident_type=incident_type, technology=technology, sort=sort)
+        return render_template("investigation_search.html", search=result, sources=SOURCE_OPTIONS, source_types=SOURCE_TYPE_OPTIONS, types=TYPE_OPTIONS, sorts=SORT_OPTIONS, values=request.args, telemetry_ok=telemetry_ok)
 
     @app.route("/investigations/<int:case_id>", methods=("GET", "POST"))
     def investigate_case(case_id):

@@ -71,6 +71,45 @@ def test_search_rejects_empty_invalid_filters_and_bad_page(client):
     assert client.get("/investigations/search?q=network&page=0").status_code == 400
 
 
+def test_search_supports_source_type_and_incident_type_relevance(client):
+    start_case(client)
+    response = client.get(
+        "/investigations/search",
+        query_string={"q": "network", "source_type": "Incident Evidence", "incident_type": "Network"},
+    )
+
+    assert response.status_code == 200
+    assert b"Source type" in response.data
+    assert b"AWS network traffic shift isolated storage nodes" in response.data
+    assert b"Incident Evidence" in response.data
+
+
+def test_search_rejects_long_queries_and_preserves_all_navigation_state(client):
+    start_case(client)
+    response = client.get("/investigations/search?q=" + ("network " * 80))
+    assert response.status_code == 400
+    assert b"too long" in response.data
+
+    response = client.get(
+        "/investigations/search?q=network&source=AWS&source_type=Incident+Evidence&incident_type=Network&technology=storage&sort=title"
+    )
+    assert response.status_code == 200
+    assert b'name="source_type"' in response.data
+    assert b'value="title" selected' in response.data
+
+
+def test_search_reports_database_failure_without_traceback(client, monkeypatch):
+    service = client.application.extensions["incident_investigation_service"]
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("database offline")
+
+    monkeypatch.setattr(service, "search", fail)
+    response = client.get("/investigations/search?q=network")
+    assert response.status_code == 503
+    assert b"could not be completed" in response.data
+
+
 def test_weak_lead_cannot_become_a_risk_finding(client):
     case = start_case(client)
     client.post(f"/investigations/{case.id}", data={"action": "discover"})

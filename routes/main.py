@@ -143,6 +143,11 @@ def commit_database_changes():
     return True
 
 
+def load_it_changes(data_dir):
+    with open(os.path.join(data_dir, "it_changes.json"), encoding="utf-8") as data_file:
+        return [ITChange.from_dict(item) for item in json.load(data_file)]
+
+
 def register_routes(app):
     register_intelligence_routes(app)
     if app.config.get("BIND_ADAPTER_MODE") == "local-docker":
@@ -287,33 +292,58 @@ def register_routes(app):
             elif action == "explain" and stage == "lead-inspection":
                 stage = "explanation"
             elif action == "finding":
-                if request.form.get("lead_strength") != "credible":
-                    return render_template("investigate_case.html", case=case, stage="explanation", pawcket_message=pawcket("finding", weak=True), error="A weak product match cannot become a Risk Finding."), 422
-                state["risk_finding"] = "A network change can isolate dependent nodes when the redundant path lacks validated capacity."
-                state["uncertainty"] = request.form.get("uncertainty", "This public Incident Case does not prove the local Affected System is affected.").strip()
-                stage = "control"
-                app.extensions["incident_investigation_service"].record_activity(case.id, "finding-connected")
+                if request.form.get("lead_strength") == "weak":
+                    return render_template("investigate_case.html", case=case, stage="explanation", changes=load_it_changes(app.config["DATA_DIR"]), pawcket_message=pawcket("finding", weak=True), error="A weak product match cannot become a Risk Finding."), 422
+                elif request.form.get("lead_strength") == "thin" and stage == "explanation":
+                    state["outcome"] = "insufficient-evidence"
+                    stage = "insufficient-evidence"
+                    app.extensions["incident_investigation_service"].record_activity(case.id, "insufficient-evidence")
+                else:
+                    state["risk_finding"] = "A network change can isolate dependent nodes when the redundant path lacks validated capacity."
+                    state["uncertainty"] = request.form.get("uncertainty", "This public Incident Case does not prove the local Affected System is affected.").strip()
+                    stage = "control"
+                    app.extensions["incident_investigation_service"].record_activity(case.id, "finding-connected")
             elif action == "control":
                 state["preventative_control"] = request.form.get("preventative_control", "Validate redundant-path capacity, stage traffic shifts, and define rollback thresholds.").strip()
                 stage = "brief-ready"
             elif action == "brief" and stage == "brief-ready":
-                brief = InvestigationBrief(incident_case_id=case.id, risk_finding=state["risk_finding"], uncertainty=state["uncertainty"], preventative_control=state["preventative_control"], missing_control="Validated redundant-path capacity and a staged traffic-shift control were missing.", next_checks="Measure redundant-path capacity; rehearse staged traffic movement; verify rollback before the primary path changes.")
+                changes = load_it_changes(app.config["DATA_DIR"])
+                selected_change = next((change for change in changes if change.change_ticket == request.form.get("change_ticket")), None)
+                if selected_change is None:
+                    return render_template("investigate_case.html", case=case, stage=stage, changes=changes, pawcket_message=pawcket("control"), error="Choose an existing proposed IT Change before creating the brief."), 422
+                brief = InvestigationBrief(
+                    incident_case_id=case.id,
+                    risk_finding=state["risk_finding"],
+                    uncertainty=state["uncertainty"],
+                    preventative_control=state["preventative_control"],
+                    missing_control="Validated redundant-path capacity and a staged traffic-shift control were missing.",
+                    next_checks="Measure redundant-path capacity; rehearse staged traffic movement; verify rollback before the primary path changes.",
+                    source_organization=case.source_organization,
+                    source_type=case.source_type,
+                    source_url=case.original_url,
+                    published_date=case.published_date,
+                    triggering_change=case.triggering_change,
+                    impact=case.impact,
+                    change_ticket=selected_change.change_ticket,
+                    associated_change_title=selected_change.title,
+                    associated_change_risk_level=selected_change.risk_level,
+                    associated_change_review_status=selected_change.review_status,
+                )
                 db.session.add(brief)
                 if not commit_database_changes():
-                    return render_template("investigate_case.html", case=case, stage=stage, pawcket_message=pawcket("control"), error=DATABASE_RECOVERY_MESSAGE), 503
+                    return render_template("investigate_case.html", case=case, stage=stage, changes=changes, pawcket_message=pawcket("control"), error=DATABASE_RECOVERY_MESSAGE), 503
                 state["brief_id"] = brief.id; stage = "complete"
                 app.extensions["incident_investigation_service"].record_activity(case.id, "brief-created")
             state["stage"] = stage; session["investigation"] = state; session.modified = True
             return redirect(url_for("investigate_case", case_id=case.id), code=303)
         brief = db.session.get(InvestigationBrief, state.get("brief_id")) if state.get("brief_id") else None
-        message_stage = "control" if stage in ("brief-ready", "complete") else "explanation" if stage in ("lead-inspection", "explanation") else "briefing"
-        return render_template("investigate_case.html", case=case, stage=stage, brief=brief, pawcket_message=pawcket(message_stage))
+        message_stage = "control" if stage in ("brief-ready", "complete") else "explanation" if stage in ("lead-inspection", "explanation", "insufficient-evidence") else "briefing"
+        return render_template("investigate_case.html", case=case, stage=stage, brief=brief, changes=load_it_changes(app.config["DATA_DIR"]), pawcket_message=pawcket(message_stage))
 
     @app.route("/explore")
     def explore():
         data_path = os.path.join(app.config["DATA_DIR"], "it_changes.json")
-        with open(data_path, encoding="utf-8") as data_file:
-            changes = [ITChange.from_dict(item) for item in json.load(data_file)]
+        changes = load_it_changes(app.config["DATA_DIR"])
 
         selected_risk = request.args.get("risk_level", "")
         selected_change_type = request.args.get("change_type", "")

@@ -127,13 +127,52 @@ def test_happy_path_creates_a_source_linked_investigation_brief(client):
     client.post(f"/investigations/{case.id}", data={"action": "explain"})
     client.post(f"/investigations/{case.id}", data={"action": "finding", "lead_strength": "credible", "uncertainty": "Local capacity is unknown."})
     client.post(f"/investigations/{case.id}", data={"action": "control", "preventative_control": "Test redundant capacity."})
-    response = client.post(f"/investigations/{case.id}", data={"action": "brief"}, follow_redirects=True)
+    response = client.post(f"/investigations/{case.id}", data={"action": "brief", "change_ticket": "CHG-1051"}, follow_redirects=True)
     assert b"Investigation Brief" in response.data
     assert b"Local capacity is unknown" in response.data
     assert b"Test redundant capacity" in response.data
     with client.application.app_context():
         brief = db.session.scalar(db.select(InvestigationBrief))
         assert brief.incident_case_id == case.id
+        assert brief.source_url == AWS_NETWORK_CASE["original_url"]
+        assert brief.triggering_change == AWS_NETWORK_CASE["triggering_change"]
+        assert brief.impact == AWS_NETWORK_CASE["impact"]
+        assert brief.change_ticket == "CHG-1051"
+        assert brief.associated_change_risk_level == "High"
+        assert brief.associated_change_review_status == "Ready for Window"
+
+
+def test_thin_evidence_ends_without_a_risk_finding_or_claim_of_safety(client):
+    case = start_case(client)
+    client.post(f"/investigations/{case.id}", data={"action": "discover"})
+    client.post(f"/investigations/{case.id}", data={"action": "inspect"})
+    client.post(f"/investigations/{case.id}", data={"action": "explain"})
+    response = client.post(
+        f"/investigations/{case.id}",
+        data={"action": "finding", "lead_strength": "thin"},
+    )
+
+    assert response.status_code == 303
+    response = client.get(f"/investigations/{case.id}")
+    assert b"Insufficient evidence" in response.data
+    assert b"does not establish safety, exposure, or approval" in response.data
+    with client.application.app_context():
+        assert db.session.scalar(db.select(InvestigationBrief)) is None
+
+
+def test_investigation_does_not_change_the_associated_it_change(client):
+    case = start_case(client)
+    client.post(f"/investigations/{case.id}", data={"action": "discover"})
+    client.post(f"/investigations/{case.id}", data={"action": "inspect"})
+    client.post(f"/investigations/{case.id}", data={"action": "explain"})
+    client.post(f"/investigations/{case.id}", data={"action": "finding", "lead_strength": "credible"})
+    client.post(f"/investigations/{case.id}", data={"action": "control"})
+    client.post(f"/investigations/{case.id}", data={"action": "brief", "change_ticket": "CHG-1051"})
+
+    response = client.get("/explore")
+    assert b"CHG-1051" in response.data
+    assert b"Ready for Window" in response.data
+    assert b"High Risk" in response.data
 
 
 def test_import_holds_snapshot_until_operator_accepts_it(client):

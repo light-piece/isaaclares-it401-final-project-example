@@ -36,6 +36,16 @@ def test_start_persists_reviewed_source_attributed_aws_snapshot(client):
     assert b"not a claim about your local Affected System" in response.data
 
 
+def test_pawcket_humor_targets_reasoning_and_infrastructure_not_the_operator(client):
+    response = client.get("/investigations")
+
+    assert response.status_code == 200
+    assert b"targets weak reasoning or suspicious infrastructure, not the Operator" in response.data
+    assert b"Networks do not become safer" in response.data
+    assert b"you are stupid" not in response.data.lower()
+    assert b"your intelligence" not in response.data.lower()
+
+
 def test_testing_app_startup_initializes_schema_for_manual_server_profile():
     application = create_app("testing")
     response = application.test_client().post("/investigations")

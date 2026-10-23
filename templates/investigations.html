@@ -8,6 +8,6 @@
   {% else %}
   <form method="post" class="workflow-panel"><p class="eyebrow">First vertical slice</p><h2>AWS network traffic shift</h2><p>Open a reviewed historical AWS Incident Case about a capacity upgrade that shifted traffic to an undersized redundant network.</p><button type="submit">Start an Investigation</button><p><a href="{{ url_for('import_investigation') }}">Import and review a source snapshot</a></p></form>
   {% endif %}
-  <aside class="audit-panel"><h2>🐈 Pawcket</h2><p>{{ pawcket_message }}</p></aside>
+  <aside class="audit-panel"><h2>🐈 Pawcket</h2><p>{{ pawcket_message }}</p><p class="subtle">Pawcket’s humor targets weak reasoning or suspicious infrastructure, not the Operator.</p></aside>
 </section>
 {% endblock %}

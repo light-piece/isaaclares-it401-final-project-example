@@ -210,7 +210,7 @@ class IncidentInvestigationService:
             reviews = db.session.scalars(review_statement).all()
 
         records = [SearchResult(item, "Incident Case", self.match_reason(item, normalized)) for item in cases]
-        records.extend(SearchResult(item, "Change-Risk Review", "Change-Risk Review title or description match") for item in reviews)
+        records.extend(SearchResult(item, "Change-Risk Review", self.review_match_reason(item, normalized)) for item in reviews)
         if sort == "relevance":
             records.sort(key=lambda result: (-self.relevance_score(result.record, result.record_type, normalized), result.record.title.casefold()))
         elif sort == "newest":
@@ -234,12 +234,29 @@ class IncidentInvestigationService:
         if any(term in case.incident_type.casefold() for term in normalized.split()): return "Incident type match"
         return "Source evidence text match"
 
+    @staticmethod
+    def review_match_reason(review, normalized):
+        if normalized and normalized == review.title.casefold():
+            return "Exact Change-Risk Review title match"
+        if any(term in review.title.casefold() for term in normalized.split()):
+            return "Change-Risk Review title match"
+        return "Change-Risk Review description match"
+
     def relevance_score(self, record, record_type, normalized):
         if not normalized:
             return 0
         title = record.title.casefold()
         if record_type == "Change-Risk Review":
-            return 1000 if title == normalized else 100 if any(term in title for term in normalized.split()) else 10
+            if title == normalized:
+                return 1000
+            score = 100 if any(term in title for term in normalized.split()) else 0
+            description = record.description.casefold()
+            for term in normalized.split():
+                if term in description:
+                    # Preserve title precedence while distinguishing stronger
+                    # repeated description evidence from alphabetical ties.
+                    score += min(description.count(term), 3) * 10
+            return score
         terms = normalized.split()
         score = 1000 if title == normalized else 0
         for term in terms:

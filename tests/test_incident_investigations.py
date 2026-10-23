@@ -2,7 +2,7 @@ import pytest
 
 from app import create_app
 from extensions import db
-from models import IncidentCase, InvestigationBrief, SearchTelemetry
+from models import ChangeRiskReview, ControlledScenario, IncidentCase, InvestigationBrief, SearchTelemetry
 from services.incident_investigation import AWS_NETWORK_CASE
 
 
@@ -82,6 +82,49 @@ def test_search_supports_source_type_and_incident_type_relevance(client):
     assert b"Source type" in response.data
     assert b"AWS network traffic shift isolated storage nodes" in response.data
     assert b"Incident Evidence" in response.data
+
+
+def test_search_ranks_repeated_change_risk_review_description_matches_deterministically(client):
+    start_case(client)
+    with client.application.app_context():
+        scenario = ControlledScenario(
+            key="evaluation",
+            title="Evaluation scenario",
+            description="Stored records for retrieval evaluation",
+            affected_system_name="Evaluation system",
+            affected_system_role="Test service",
+            affected_system_context={},
+        )
+        db.session.add(scenario)
+        db.session.flush()
+        db.session.add_all([
+            ChangeRiskReview(
+                id="review-rollback-strong",
+                scenario_id=scenario.id,
+                title="Web App Deployment",
+                description="Rollback package and rollback threshold are documented.",
+                workflow_state={},
+                affected_system_context={},
+            ),
+            ChangeRiskReview(
+                id="review-rollback-weak",
+                scenario_id=scenario.id,
+                title="Change Review",
+                description="Rollback package is documented.",
+                workflow_state={},
+                affected_system_context={},
+            ),
+        ])
+        db.session.commit()
+
+    with client.application.app_context():
+        result = client.application.extensions["incident_investigation_service"].search("rollback")
+
+    review_ids = [item.record.id for item in result.results if item.record_type == "Change-Risk Review"]
+    assert review_ids == [
+        "review-rollback-strong",
+        "review-rollback-weak",
+    ]
 
 
 def test_search_rejects_long_queries_and_preserves_all_navigation_state(client):

@@ -274,12 +274,50 @@ contains copy/paste-ready, known-valid workflow inputs and expected DNS
 interpretations. It is a grading/reference aid; the workflow validates required
 concepts rather than requiring students to use the exact wording in the guide.
 
-## A4 Future Work
+## A4 retrieval and investigation
 
-A4 can add authenticated multi-Operator identity, persistent IT Changes and Risk
-Findings, role-aware review permissions, real Docker/Ansible adapters, additional
-infrastructure types, and semantic retrieval over retained evidence. Those
-capabilities are not represented as completed features in A3.
+A4 searches reviewed, stored Incident Cases and—when no Incident Case-only
+filter is selected—stored Change-Risk Reviews. Search supports keyword queries,
+source organization, source type, incident type, technology, relevance/newest/
+oldest/title sorting, ten-record pagination, and clear no-results guidance.
+Searches do not call external websites. Relevance is a transparent rule-based
+score: exact and partial title matches lead, followed by bounded technology,
+incident-type, and evidence-text matches. Change-Risk Review description matches
+receive a bounded repeated-term boost to make ties deterministic. Each result
+shows why it matched, and each search writes best-effort Search Telemetry.
+
+The source-backed workflow starts from the curated AWS Incident Case, reveals
+one investigation step at a time, lets Pawcket explain the technical evidence,
+blocks weak Evidence Leads from becoming Risk Findings, and produces an
+Investigation Brief with source, uncertainty, missing control, and next checks.
+It never treats a public incident as proof of local exposure or as production
+approval authority.
+
+The data model and five-query evaluation are documented in
+[`docs/a4/data-model.md`](docs/a4/data-model.md) and
+[`docs/a4/retrieval-evaluation.md`](docs/a4/retrieval-evaluation.md).
+
+### A4 evidence
+
+![A4 search form and stored result](docs/screenshots/a4-search-results.png)
+
+![A4 no-results and filter state](docs/screenshots/a4-no-results.png)
+
+![A4 preserved pagination state](docs/screenshots/a4-pagination.png)
+
+![A4 mission-control investigation briefing](docs/screenshots/a4-investigation-brief.png)
+
+The captures are local deterministic demonstrations. They contain no
+credentials and do not claim live production authority. Automated regression
+coverage is in `tests/test_incident_investigations.py`; run it with
+`.venv/bin/pytest -q tests/test_incident_investigations.py`.
+
+## Future work
+
+A4 can add authenticated multi-Operator identity, role-aware review
+permissions, real Docker/Ansible adapters, additional infrastructure types,
+and semantic retrieval over retained evidence. Those capabilities are not
+represented as completed features.
 
 ## Project Structure
 
@@ -294,6 +332,8 @@ services/cisa_kev_service.py CISA HTML acquisition, parsing, normalization, cach
 services/bind_remediation_workflow.py Stateful BIND workflow and deterministic adapters
 scripts/a3_mysql_smoke.py    Non-destructive MySQL CRUD smoke check
 scripts/a3_demo_server.py    Deterministic browser-demo fixture for screenshots
+docs/a4/data-model.md        A4 Incident Case, Change Review, and telemetry model
+docs/a4/retrieval-evaluation.md Five-query precision/recall and ranking evaluation
 templates/                   Shared, board, and External Intelligence views
 static/style.css             Responsive presentation
 tests/                       Route and service tests with mocked sources

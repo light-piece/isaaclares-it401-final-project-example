@@ -85,3 +85,58 @@ def test_happy_path_creates_a_source_linked_investigation_brief(client):
     with client.application.app_context():
         brief = db.session.scalar(db.select(InvestigationBrief))
         assert brief.incident_case_id == case.id
+
+
+def test_import_holds_snapshot_until_operator_accepts_it(client):
+    response = client.post("/investigations/import")
+    assert response.status_code == 200
+    assert b"Pending-Review" in response.data
+    with client.application.app_context():
+        case = db.session.scalar(db.select(IncidentCase))
+        case_id = case.id
+        assert case.review_status == "pending-review"
+        assert case.reviewed is False
+        assert client.get(f"/investigations/search?q=network").status_code == 200
+        assert b"No reviewed Incident Cases matched" in client.get("/investigations/search?q=network").data
+    response = client.post(f"/investigations/{case_id}/review", data={"decision": "accept"})
+    assert response.status_code == 303
+    with client.application.app_context():
+        accepted = db.session.get(IncidentCase, case_id)
+        assert accepted.review_status == "accepted"
+        assert accepted.reviewed is True
+    assert b"AWS network traffic shift isolated storage nodes" in client.get("/investigations/search?q=network").data
+
+
+def test_import_is_idempotent_and_reject_keeps_case_out_of_search(client):
+    first = client.post("/investigations/import")
+    assert first.status_code == 200
+    second = client.post("/investigations/import")
+    assert second.status_code == 200
+    with client.application.app_context():
+        cases = db.session.scalars(db.select(IncidentCase)).all()
+        assert len(cases) == 1
+        case_id = cases[0].id
+    response = client.post(f"/investigations/{case_id}/review", data={"decision": "reject"})
+    assert response.status_code == 303
+    assert b"No reviewed Incident Cases matched" in client.get("/investigations/search?q=network").data
+
+
+def test_import_reports_malformed_and_unavailable_source_without_traceback(client):
+    class MalformedAdapter:
+        def acquire(self):
+            return {"title": "missing the rest"}
+
+    service = client.application.extensions["incident_investigation_service"]
+    service.source_adapter = MalformedAdapter()
+    response = client.post("/investigations/import")
+    assert response.status_code == 503
+    assert b"missing required fields" in response.data
+
+    class UnavailableAdapter:
+        def acquire(self):
+            raise OSError("offline")
+
+    service.source_adapter = UnavailableAdapter()
+    response = client.post("/investigations/import")
+    assert response.status_code == 503
+    assert b"source is unavailable" in response.data

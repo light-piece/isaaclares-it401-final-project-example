@@ -43,7 +43,7 @@ from services.nvd_service import (
     NvdSourceError,
 )
 from services.incident_investigation import (
-    IncidentInvestigationService, SOURCE_OPTIONS, SORT_OPTIONS, TYPE_OPTIONS, pawcket,
+    IncidentImportError, IncidentInvestigationService, SOURCE_OPTIONS, SORT_OPTIONS, TYPE_OPTIONS, pawcket,
 )
 from models import IncidentCase, InvestigationBrief
 
@@ -212,6 +212,30 @@ def register_routes(app):
         state = session.get("investigation")
         case = db.session.get(IncidentCase, state["case_id"]) if state else None
         return render_template("investigations.html", case=case, state=state, pawcket_message=pawcket("briefing"))
+
+    @app.route("/investigations/import", methods=("GET", "POST"))
+    def import_investigation():
+        service = app.extensions["incident_investigation_service"]
+        if request.method == "GET":
+            return render_template("investigation_import.html", case=None, error=None)
+        if request.form.get("source", "AWS").strip().upper() != "AWS":
+            return render_template("investigation_import.html", case=None, error="Only the curated AWS source is available in this release."), 422
+        try:
+            case = service.import_aws_case()
+        except (IncidentImportError, ValueError) as exc:
+            return render_template("investigation_import.html", case=None, error=str(exc)), 503
+        return render_template("investigation_import.html", case=case, error=None)
+
+    @app.post("/investigations/<int:case_id>/review")
+    def review_investigation(case_id):
+        case = db.session.get(IncidentCase, case_id)
+        if case is None:
+            abort(404)
+        try:
+            app.extensions["incident_investigation_service"].review_case(case, request.form.get("decision", ""))
+        except (IncidentImportError, ValueError) as exc:
+            return render_template("investigation_import.html", case=case, error=str(exc)), 422
+        return redirect(url_for("investigations"), code=303)
 
     @app.get("/investigations/search")
     def investigation_search():

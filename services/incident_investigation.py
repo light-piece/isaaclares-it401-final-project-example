@@ -1,5 +1,6 @@
-"""Stored incident retrieval and deterministic investigation guidance."""
+"""Stored incident retrieval, source import, and investigation guidance."""
 from dataclasses import dataclass
+from datetime import datetime, timezone
 import re
 
 from sqlalchemy import case, func, literal, or_
@@ -25,9 +26,44 @@ AWS_NETWORK_CASE = {
     "cause": "The redundant network did not have capacity for the shifted traffic, causing unexpected node isolation.",
     "lesson": "Validate redundant-path capacity and use staged traffic shifts with a defined rollback before removing the primary path.",
     "searchable_text": "AWS network traffic shift capacity upgrade redundant network storage nodes isolated Amazon S3 outage routing rollback staged traffic.",
-    "reviewed": True,
+    "reviewed": False,
+    "review_status": "pending-review",
     "availability": "historical snapshot",
 }
+
+
+class IncidentImportError(ValueError):
+    """A source could not be converted into a safe normalized Incident Case."""
+
+
+class AwsIncidentSourceAdapter:
+    """Deterministic adapter for the curated AWS public incident snapshot."""
+
+    source_key = "AWS"
+
+    def acquire(self):
+        return {**AWS_NETWORK_CASE, "retrieved_at": datetime.now(timezone.utc)}
+
+
+def normalize_import_record(record):
+    required = (
+        "source_organization", "source_type", "title", "published_date", "original_url",
+        "incident_type", "technology", "triggering_change", "impact", "cause",
+        "lesson", "searchable_text", "availability",
+    )
+    if not isinstance(record, dict):
+        raise IncidentImportError("The source returned content in an unsupported format.")
+    missing = [field for field in required if not str(record.get(field, "")).strip()]
+    if missing:
+        raise IncidentImportError(f"The source snapshot is missing required fields: {', '.join(missing)}.")
+    if not str(record["original_url"]).startswith(("https://", "http://")):
+        raise IncidentImportError("The source snapshot does not contain a valid original URL.")
+    return {field: record[field] for field in required} | {
+        "retrieved_at": record.get("retrieved_at") or datetime.now(timezone.utc),
+        "reviewed": False,
+        "review_status": "pending-review",
+        "source_error": None,
+    }
 
 
 def normalize_query(value):
@@ -64,12 +100,58 @@ class SearchResult:
 
 
 class IncidentInvestigationService:
-    def ensure_aws_case(self):
+    def __init__(self, source_adapter=None):
+        self.source_adapter = source_adapter or AwsIncidentSourceAdapter()
+
+    def import_aws_case(self):
+        try:
+            record = normalize_import_record(self.source_adapter.acquire())
+        except IncidentImportError:
+            raise
+        except Exception as exc:
+            raise IncidentImportError("The AWS source is unavailable. The stored investigation data was not changed.") from exc
         case = db.session.scalar(db.select(IncidentCase).filter_by(original_url=AWS_NETWORK_CASE["original_url"]))
         if case is None:
-            case = IncidentCase(**AWS_NETWORK_CASE)
+            case = IncidentCase(**record)
             db.session.add(case)
+        else:
+            # A retry refreshes the pending snapshot but never silently republishes it.
+            for field, value in record.items():
+                if field not in {"reviewed", "review_status"}:
+                    setattr(case, field, value)
+            if case.review_status != "accepted":
+                case.reviewed = False
+                case.review_status = "pending-review"
+        try:
             db.session.commit()
+        except Exception as exc:
+            db.session.rollback()
+            raise IncidentImportError("The imported source could not be saved. The previous snapshot is still available.") from exc
+        return case
+
+    def ensure_aws_case(self):
+        """Open the established demo path with the curated case already accepted."""
+        case = db.session.scalar(db.select(IncidentCase).filter_by(original_url=AWS_NETWORK_CASE["original_url"]))
+        if case is None:
+            case = IncidentCase(**{**AWS_NETWORK_CASE, "reviewed": True, "review_status": "accepted"})
+            db.session.add(case)
+        else:
+            case.reviewed = True
+            case.review_status = "accepted"
+        db.session.commit()
+        return case
+
+    def review_case(self, case, decision):
+        if decision not in {"accept", "reject"}:
+            raise ValueError("Choose whether to accept or reject the imported source.")
+        case.review_status = "accepted" if decision == "accept" else "rejected"
+        case.reviewed = decision == "accept"
+        case.source_error = None
+        try:
+            db.session.commit()
+        except Exception as exc:
+            db.session.rollback()
+            raise IncidentImportError("The source review could not be saved. Please try again.") from exc
         return case
 
     def search(self, original_query, source="", incident_type="", technology="", sort="relevance", page=1):
@@ -82,7 +164,7 @@ class IncidentInvestigationService:
             raise ValueError("Unknown sort option.")
         if page < 1:
             raise ValueError("Page must be a positive number.")
-        statement = db.select(IncidentCase).where(IncidentCase.reviewed.is_(True))
+        statement = db.select(IncidentCase).where(IncidentCase.review_status == "accepted", IncidentCase.reviewed.is_(True))
         if normalized:
             terms = normalized.split()
             for term in terms:

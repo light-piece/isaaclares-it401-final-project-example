@@ -6,7 +6,7 @@
   {% if case %}
   <article class="workflow-panel"><p class="eyebrow">Active Incident Case</p><h2>{{ case.title }}</h2><p>{{ case.impact }}</p><a class="button" href="{{ url_for('investigate_case', case_id=case.id) }}">Resume investigation</a></article>
   {% else %}
-  <form method="post" class="workflow-panel"><p class="eyebrow">First vertical slice</p><h2>AWS network traffic shift</h2><p>Open a reviewed historical AWS Incident Case about a capacity upgrade that shifted traffic to an undersized redundant network.</p><button type="submit">Start an Investigation</button></form>
+  <form method="post" class="workflow-panel"><p class="eyebrow">First vertical slice</p><h2>AWS network traffic shift</h2><p>Open a reviewed historical AWS Incident Case about a capacity upgrade that shifted traffic to an undersized redundant network.</p><button type="submit">Start an Investigation</button><p><a href="{{ url_for('import_investigation') }}">Import and review a source snapshot</a></p></form>
   {% endif %}
   <aside class="audit-panel"><h2>🐈 Pawcket</h2><p>{{ pawcket_message }}</p></aside>
 </section>

@@ -133,7 +133,9 @@ class IncidentCase(db.Model):
     lesson = db.Column(db.Text, nullable=False)
     searchable_text = db.Column(db.Text, nullable=False)
     reviewed = db.Column(db.Boolean, nullable=False, default=False, index=True)
+    review_status = db.Column(db.String(30), nullable=False, default="pending-review", index=True)
     availability = db.Column(db.String(30), nullable=False, default="snapshot")
+    source_error = db.Column(db.Text, nullable=True)
 
 
 class SearchTelemetry(db.Model):

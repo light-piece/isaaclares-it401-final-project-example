@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Import Incident Case · InfraRisk Analyzer{% endblock %}
+{% block content %}
+<section class="bind-workflow">
+  <div class="bind-hero"><p class="eyebrow">Source intake</p><h1>Import a public Incident Case</h1><p>Imported snapshots remain private to review until an Operator accepts them. Search never calls an external source.</p></div>
+  {% if error %}<p class="workflow-message error">{{ error }}</p>{% endif %}
+  {% if case %}
+  <article class="workflow-panel"><p class="eyebrow">{{ case.review_status|title }} · {{ case.source_organization }}</p><h2>{{ case.title }}</h2><p>{{ case.impact }}</p><p><strong>Original source:</strong> <a href="{{ case.original_url }}">{{ case.original_url }}</a><br><strong>Retrieved:</strong> {{ case.retrieved_at }}<br><strong>Availability:</strong> {{ case.availability }}</p>
+    {% if case.review_status == 'pending-review' %}<form method="post" action="{{ url_for('review_investigation', case_id=case.id) }}"><button name="decision" value="accept">Accept for search</button> <button name="decision" value="reject">Reject snapshot</button></form>{% elif case.review_status == 'accepted' %}<p class="workflow-message">Accepted. This Incident Case is now searchable.</p>{% else %}<p class="workflow-message error">Rejected. This snapshot remains stored but is not searchable.</p>{% endif %}
+  </article>
+  {% else %}<form method="post" class="workflow-panel"><input type="hidden" name="source" value="AWS"><p class="eyebrow">Curated adapter</p><h2>AWS network traffic shift</h2><p>Acquire the deterministic public AWS incident snapshot for Operator review.</p><button type="submit">Import snapshot</button></form>{% endif %}
+</section>
+{% endblock %}

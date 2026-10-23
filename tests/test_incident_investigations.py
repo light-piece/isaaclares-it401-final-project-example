@@ -36,6 +36,12 @@ def test_start_persists_reviewed_source_attributed_aws_snapshot(client):
     assert b"not a claim about your local Affected System" in response.data
 
 
+def test_testing_app_startup_initializes_schema_for_manual_server_profile():
+    application = create_app("testing")
+    response = application.test_client().post("/investigations")
+    assert response.status_code == 303
+
+
 def test_search_normalizes_query_filters_and_records_telemetry(client):
     start_case(client)
     response = client.get("/investigations/search?q=+NETWORK+++TRAFFIC+&source=AWS&incident_type=Network&technology=storage&sort=relevance")

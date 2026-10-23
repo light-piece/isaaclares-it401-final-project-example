@@ -53,6 +53,13 @@ def create_app(config_name=None, config_overrides=None):
 
     register_routes(app)
 
+    # The testing profile is also the documented local demonstration profile.
+    # Give it an in-process SQLite schema so `FLASK_ENV=testing python app.py`
+    # behaves like the test client instead of requiring a separate init command.
+    if app.config.get("TESTING"):
+        with app.app_context():
+            db.create_all()
+
     return app
 
 

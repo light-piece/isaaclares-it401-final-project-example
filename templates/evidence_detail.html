@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "workspace_base.html" %}
 {% block title %}{{ case.title }} · Evidence · InfraRisk Analyzer{% endblock %}
 {% block content %}
 {% set evidence = snapshot|default({}, true) %}
@@ -17,7 +17,7 @@
     <p class="bind-boundary">{% if is_incident %}Historical Incident Evidence supports learning from a documented incident.{% else %}{{ case.source_type }} provides supporting context for an investigation.{% endif %} A source match does not establish local exposure or approve a production IT Change.</p>
   </header>
 
-  <div class="search-results evidence-sections">
+  <div class="search-results evidence-sections" data-focus-group>
     {% if match_reason|default('') %}
     <aside class="workflow-panel" aria-label="Search match context">
       <p class="match-reason"><span>Why this matched</span>{{ match_reason }}</p>
@@ -25,7 +25,7 @@
     </aside>
     {% endif %}
 
-    <article class="workflow-panel" aria-labelledby="source-attribution-heading">
+    <article class="workflow-panel" data-focus-card aria-labelledby="source-attribution-heading">
       <p class="eyebrow">Retained source snapshot</p>
       <h2 id="source-attribution-heading">Source attribution and review</h2>
       <dl class="evidence-facts">
@@ -50,7 +50,7 @@
       <p class="field-help">This is a curated summary stored locally, not a live fetch or a full copy of the source. The original source may have changed since verification.</p>
     </article>
 
-    <article class="workflow-panel" aria-labelledby="source-facts-heading">
+    <article class="workflow-panel" data-focus-card aria-labelledby="source-facts-heading">
       <p class="eyebrow">Source facts · Educational adaptation</p>
       <h2 id="source-facts-heading">{{ 'What happened in the incident' if is_incident else 'What the guidance covers' }}</h2>
       <dl class="evidence-facts evidence-facts-long">
@@ -64,7 +64,7 @@
       {% if not is_incident %}<p class="field-help">Guidance describes operational practices; it does not establish that a specific incident occurred.</p>{% endif %}
     </article>
 
-    <article class="workflow-panel" aria-labelledby="pawcket-explanation-heading">
+    <article class="workflow-panel" data-focus-card aria-labelledby="pawcket-explanation-heading">
       <p class="eyebrow">Interpretation · Separate from source facts</p>
       <h2 id="pawcket-explanation-heading">Pawcket’s plain-language explanation</h2>
       <p class="source-separation">{{ evidence.get('explanation') or 'No plain-language explanation is stored with this snapshot.' }}</p>

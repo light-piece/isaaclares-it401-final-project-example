@@ -1,0 +1,13 @@
+{% macro step_panel(key, label, active_step, classes='workflow-panel') %}
+{% if key == active_step %}
+<section class="{{ classes }} active-task bind-active-step" aria-label="Current step: {{ label }}">
+  <p class="step-indicator">Current step · {{ label }}</p>
+  {{ caller() }}
+</section>
+{% else %}
+<details class="{{ classes }} retained-step">
+  <summary>{{ label }}<span>Review retained context</span></summary>
+  <div class="retained-step-content">{{ caller() }}</div>
+</details>
+{% endif %}
+{% endmacro %}

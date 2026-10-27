@@ -97,7 +97,7 @@ def test_reviewed_library_contains_real_material_from_all_four_organizations(cli
     assert response.status_code == 200
     for source in ("AWS", "Cloudflare", "IBM", "Splunk"):
         filtered = client.get("/investigations/search", query_string={"source": source})
-        cards = re.findall(r'<article class="workflow-panel lead-card">(.*?)</article>', filtered.get_data(as_text=True), re.S)
+        cards = re.findall(r'<article class="workflow-panel lead-card"[^>]*>(.*?)</article>', filtered.get_data(as_text=True), re.S)
         assert cards, source
         assert all(source in card for card in cards)
         detail = client.get(re.search(r'href="([^"]+)"', cards[0]).group(1))

@@ -48,11 +48,22 @@ def post_action(client, action_name, **fields):
     action = current_page(client).actions[action_name]
     if "command" in action:
         fields.setdefault("command", action["command"])
-    return client.post(
+    response = client.post(
         "/bind-remediation/actions",
         data={"action": action["token"], **fields},
         follow_redirects=True,
     )
+    # The current action must stay in the open task as prior context collapses.
+    active_tasks = re.findall(
+        rb'<section class="[^"]*bind-active-step"[^>]*>(.*?)</section>',
+        response.data,
+        re.S,
+    )
+    assert len(active_tasks) == 1
+    for name, available in current_page(client).actions.items():
+        if name != "reset":
+            assert available["token"].encode() in active_tasks[0], name
+    return response
 
 
 def advance_to_valid_plan(client):

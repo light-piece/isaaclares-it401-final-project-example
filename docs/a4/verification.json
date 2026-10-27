@@ -1,0 +1,188 @@
+{
+  "checked_at_utc": "2026-10-27T20:13:27.063525+00:00",
+  "queries": [
+    {
+      "query": "network traffic",
+      "filters": {},
+      "intent": "Find the historical EBS traffic-shift incident.",
+      "expected_ids": [
+        "3"
+      ],
+      "actual": [
+        {
+          "id": "3",
+          "title": "AWS network traffic shift isolated storage nodes",
+          "type": "Incident Case",
+          "reason": "Incident Case title match"
+        }
+      ],
+      "total": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_positives": [],
+      "missed_ids": [],
+      "first_relevant_rank": 1
+    },
+    {
+      "query": "DNS cutover",
+      "filters": {},
+      "intent": "Find the proposed student-portal DNS cutover.",
+      "expected_ids": [
+        "3ac14cd4-5565-56ef-bbb4-84f3445adc22"
+      ],
+      "actual": [
+        {
+          "id": "3ac14cd4-5565-56ef-bbb4-84f3445adc22",
+          "title": "DNS Cutover for Student Portal",
+          "type": "Change-Risk Review",
+          "reason": "Change-Risk Review title match"
+        }
+      ],
+      "total": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_positives": [],
+      "missed_ids": [],
+      "first_relevant_rank": 1
+    },
+    {
+      "query": "BGP",
+      "filters": {},
+      "intent": "Find the BGP routing-policy incident.",
+      "expected_ids": [
+        "5"
+      ],
+      "actual": [
+        {
+          "id": "5",
+          "title": "Cloudflare outage on June 21, 2022",
+          "type": "Incident Case",
+          "reason": "Affected technology match"
+        }
+      ],
+      "total": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_positives": [],
+      "missed_ids": [],
+      "first_relevant_rank": 1
+    },
+    {
+      "query": "shared responsibilities",
+      "filters": {},
+      "intent": "Find cloud responsibility guidance.",
+      "expected_ids": [
+        "6"
+      ],
+      "actual": [
+        {
+          "id": "6",
+          "title": "Understanding shared responsibilities for IBM Cloud products and services",
+          "type": "Industry Guidance",
+          "reason": "Incident Case title match"
+        }
+      ],
+      "total": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_positives": [],
+      "missed_ids": [],
+      "first_relevant_rank": 1
+    },
+    {
+      "query": "rollback",
+      "filters": {},
+      "intent": "Find routing-policy rollback evidence; DNS-only reviews are off-topic for this intent.",
+      "expected_ids": [
+        "5"
+      ],
+      "actual": [
+        {
+          "id": "7a255a8e-ddb3-533b-a438-6b89f7ed9e41",
+          "title": "BIND rollback readiness review",
+          "type": "Change-Risk Review",
+          "reason": "Change-Risk Review title match"
+        },
+        {
+          "id": "3",
+          "title": "AWS network traffic shift isolated storage nodes",
+          "type": "Incident Case",
+          "reason": "Source evidence text match"
+        },
+        {
+          "id": "5",
+          "title": "Cloudflare outage on June 21, 2022",
+          "type": "Incident Case",
+          "reason": "Source evidence text match"
+        },
+        {
+          "id": "3ac14cd4-5565-56ef-bbb4-84f3445adc22",
+          "title": "DNS Cutover for Student Portal",
+          "type": "Change-Risk Review",
+          "reason": "Change-Risk Review description match"
+        }
+      ],
+      "total": 4,
+      "precision": 0.25,
+      "recall": 1.0,
+      "false_positives": [
+        "BIND rollback readiness review",
+        "AWS network traffic shift isolated storage nodes",
+        "DNS Cutover for Student Portal"
+      ],
+      "missed_ids": [],
+      "first_relevant_rank": 3
+    },
+    {
+      "query": "quantum storage",
+      "filters": {},
+      "intent": "Find quantum-storage material; none is in the judged corpus.",
+      "expected_ids": [],
+      "actual": [],
+      "total": 0,
+      "precision": null,
+      "recall": null,
+      "false_positives": [],
+      "missed_ids": [],
+      "first_relevant_rank": null
+    },
+    {
+      "query": "rollback",
+      "filters": {
+        "source": "Cloudflare"
+      },
+      "intent": "Refine routing-policy rollback to its source.",
+      "expected_ids": [
+        "5"
+      ],
+      "actual": [
+        {
+          "id": "5",
+          "title": "Cloudflare outage on June 21, 2022",
+          "type": "Incident Case",
+          "reason": "Source evidence text match"
+        }
+      ],
+      "total": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_positives": [],
+      "missed_ids": [],
+      "first_relevant_rank": 1
+    }
+  ],
+  "checks": {
+    "empty_query": "HTTP 200; helpful response, no traceback",
+    "invalid_filter": "HTTP 400; helpful response, no traceback",
+    "invalid_page": "HTTP 400; helpful response, no traceback",
+    "negative_page": "HTTP 400; helpful response, no traceback",
+    "long_query": "HTTP 400; helpful response, no traceback",
+    "literal_wildcards": "HTTP 200; helpful response, no traceback",
+    "pagination": "MySQL ordered LIMIT/OFFSET; 11 DNS matches, page 1 = 10, page 2 = 1; Previous/Next preserved",
+    "telemetry": "Persisted original/normalized query, UTC timestamp, filters, sort, page, result count, no-result flag in MySQL"
+  },
+  "database": "MySQL",
+  "driver": "pymysql",
+  "source_records": 5,
+  "saved_reviews": 12
+}

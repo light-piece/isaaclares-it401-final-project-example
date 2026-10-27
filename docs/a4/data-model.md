@@ -67,8 +67,8 @@ does not discard the search result.
 1. Read accepted, reviewed Incident Cases from the database.
 2. Apply keyword and metadata filters; filters combine with AND semantics.
 3. Add matching Change-Risk Reviews for an unfiltered keyword search.
-4. Rank by transparent relevance or sort by newest, oldest, or title.
-5. Paginate at ten records per page and preserve all GET parameters in links.
+4. Combine lightweight record identifiers and score/date/title projections with SQL UNION ALL. Rank with SQL CASE or sort by newest, oldest, or title.
+5. Count in SQL, apply LIMIT 10/OFFSET, and hydrate only selected IDs. Previous/Next and numbered links preserve all GET parameters.
 6. Render source attribution, match reason, result count, and the educational
    boundary that a match is not proof of local exposure.
 

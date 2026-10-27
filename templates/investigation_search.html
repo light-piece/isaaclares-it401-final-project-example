@@ -1,5 +1,8 @@
-{% extends "base.html" %}
+{% extends "workspace_base.html" %}
 {% block title %}Search Incident Cases · InfraRisk Analyzer{% endblock %}
+{% macro search_page_url(number) -%}
+{{ url_for('investigation_search', q=values.get('q',''), source=values.get('source',''), source_type=values.get('source_type',''), incident_type=values.get('incident_type',''), technology=values.get('technology',''), sort=values.get('sort','relevance'), page=number) }}
+{%- endmacro %}
 {% block content %}
 <section class="bind-workflow search-workspace">
   <header class="bind-hero search-heading">
@@ -12,7 +15,7 @@
 
   <form class="workflow-panel search-form" method="get" role="search">
     <label class="search-query">Keyword or phrase
-      <input name="q" value="{{ values.get('q', '') }}" placeholder="Try “network traffic”" autocomplete="off">
+      <input type="search" name="q" maxlength="200" value="{{ values.get('q', '') }}" placeholder="Try “network traffic”" autocomplete="off">
     </label>
     <div class="search-common-filters">
       <label>Source organization
@@ -36,17 +39,18 @@
         </label>
       </div>
     </details>
-    <div class="search-actions"><button type="submit">Search evidence</button></div>
+    <div class="search-actions"><button type="submit">Search evidence</button><a href="{{ url_for('investigation_search') }}">Clear search and filters</a></div>
   </form>
   <div class="featured-case-cta"><p>Prefer a guided first investigation?</p>{% if session.get('investigation') %}<a href="{{ url_for('investigate_case', case_id=session['investigation']['case_id']) }}">{% if session['investigation']['stage'] == 'complete' %}View current Investigation Brief{% else %}Resume current investigation{% endif %}</a>{% endif %}<form method="post" action="{{ url_for('investigations') }}"><button class="button button-secondary" type="submit">Start with the featured AWS case</button></form></div>
 
   {% if message %}
   <p class="workflow-message error" role="alert">{{ message }}</p>
   {% elif search %}
-    <div class="search-results-heading"><div><p class="eyebrow">Evidence Leads</p><h2>{{ search.total }} result{{ '' if search.total == 1 else 's' }}</h2></div><p>Page {{ search.page }} of {{ search.pages }}{% if not telemetry_ok %}<span class="subtle"> · Search telemetry is unavailable; results are still here.</span>{% endif %}</p></div>
-    <div class="search-results">
+    {% if not search.normalized_query %}<p class="workflow-message">{% if 'q' in values %}Your query is empty. Enter a keyword or phrase to search, or explore the reviewed library below.{% else %}Enter a keyword to begin a search. You can also browse the reviewed library below.{% endif %}</p>{% endif %}
+    <div class="search-results-heading"><div><p class="eyebrow">Evidence Leads</p><h2>{{ search.total }} result{{ '' if search.total == 1 else 's' }}{% if search.normalized_query %} for “{{ values.get('q', '') }}”{% endif %}</h2></div><p>Page {{ search.page }} of {{ search.pages }}{% if search.total %} · Showing {{ (search.page - 1) * search.page_size + 1 }}–{{ [search.page * search.page_size, search.total]|min }}{% endif %}{% if not telemetry_ok %}<span class="subtle"> · Search telemetry is unavailable; results are still here.</span>{% endif %}</p></div>
+    <div class="search-results" data-focus-group>
     {% for result in search.results %}
-      <article class="workflow-panel lead-card">
+      <article class="workflow-panel lead-card" data-focus-card>
         <div class="lead-meta"><span>{{ result.record_type }}</span>{% if result.record_type == 'Incident Case' %}<span>{{ result.record.source_type }}</span>{% endif %}{% if result.record_type != 'Change-Risk Review' %}<span>{{ result.record.source_organization }}</span>{% endif %}</div>
         <h3>{{ result.record.title }}</h3>
         <p class="match-reason"><span>{{ 'Why this matched' if values.get('q', '').strip() else 'Why shown' }}</span>{{ result.match_reason }}</p>
@@ -61,7 +65,13 @@
       </article>
     {% endfor %}
     </div>
-    {% if search.pages > 1 %}<nav class="pagination" aria-label="Search result pages">{% for number in range(1, search.pages + 1) %}<a href="{{ url_for('investigation_search', q=values.get('q',''), source=values.get('source',''), source_type=values.get('source_type',''), incident_type=values.get('incident_type',''), technology=values.get('technology',''), sort=values.get('sort','relevance'), page=number) }}" {% if number == search.page %}aria-current="page"{% endif %}>{{ number }}</a>{% endfor %}</nav>{% endif %}
+    {% if search.pages > 1 %}
+    <nav class="pagination" aria-label="Search result pages">
+      {% if search.page > 1 %}<a href="{{ search_page_url(search.page - 1) }}" rel="prev">← Previous</a>{% endif %}
+      {% for number in range([1, search.page - 2]|max, [search.pages, search.page + 2]|min + 1) %}<a href="{{ search_page_url(number) }}" {% if number == search.page %}aria-current="page"{% endif %} aria-label="Page {{ number }}">{{ number }}</a>{% endfor %}
+      {% if search.page < search.pages %}<a href="{{ search_page_url(search.page + 1) }}" rel="next">Next →</a>{% endif %}
+    </nav>
+    {% endif %}
   {% endif %}
 
   {% with pawcket_stage='discovery', pawcket_message="Start with the source and the match reason. A result can be relevant without proving the same condition exists in your system." %}{% include '_pawcket.html' %}{% endwith %}

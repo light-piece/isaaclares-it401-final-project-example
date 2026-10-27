@@ -1,0 +1,27 @@
+<section class="workflow-panel dns-flow" aria-labelledby="dns-flow-heading">
+  <p class="eyebrow">Understand the change</p>
+  <h2 id="dns-flow-heading">Two DNS behaviors</h2>
+  <p>Keep authoritative answers available. Refuse recursive lookup after remediation.</p>
+  <svg viewBox="0 0 320 285" role="img" aria-labelledby="dns-flow-title dns-flow-desc">
+    <title id="dns-flow-title">Expected DNS query paths after remediation</title>
+    <desc id="dns-flow-desc">The DNS client sends queries to BIND on port 53. The intended configuration keeps local authoritative answers available and refuses recursive requests. Check the recorded verification results to assess observed behavior.</desc>
+    <path class="dns-wire" d="M160 57V123M160 171V201H80V222M160 201H240V222"/>
+    <circle class="dns-packet" r="4"><animateMotion dur="3s" repeatCount="indefinite" path="M160 57V123"/></circle>
+    <circle class="dns-packet dns-answer" r="4"><animateMotion dur="4s" repeatCount="indefinite" path="M160 171V201H80V222"/></circle>
+    <circle class="dns-packet dns-refusal" r="4"><animateMotion dur="4s" repeatCount="indefinite" path="M160 171V201H240V222"/></circle>
+    <rect x="65" y="12" width="190" height="45" rx="10"/><text x="160" y="40">dns-client</text>
+    <text class="dns-edge-label" x="211" y="96">Query · port 53</text>
+    <rect x="65" y="123" width="190" height="48" rx="10"/><text x="160" y="153">bind-lab</text>
+    <rect class="dns-answer-node" x="8" y="222" width="144" height="50" rx="10"/>
+    <text x="80" y="243">Authoritative</text><text class="dns-node-caption" x="80" y="261">Answer available</text>
+    <rect class="dns-refusal-node" x="168" y="222" width="144" height="50" rx="10"/>
+    <text x="240" y="243">Recursive</text><text class="dns-node-caption" x="240" y="261">Request refused</text>
+  </svg>
+  <p class="field-help">Illustrated expected behavior after remediation, not live traffic. Observed results appear below when checks run.</p>
+  <div class="dns-check-status">
+    {% for check in page.checks %}
+    <p class="{{ 'status-good' if check.passed else 'status-bad' }}"><strong>{{ check.name }}: {{ check.result }}</strong><br>{{ check.observed }}</p>
+    {% else %}<p class="field-help">No DNS Verification Checks recorded yet.</p>{% endfor %}
+    {% if page.restored_check %}<p class="task-callout"><strong>Restored-state check: {{ page.restored_check.result }}</strong><br>{{ page.restored_check.observed }}</p>{% endif %}
+  </div>
+</section>

@@ -1,0 +1,88 @@
+{
+  "checks": [
+    {
+      "capture": "a4-final-search-form",
+      "width": 1440,
+      "overflow": false,
+      "results": "5 results",
+      "previous": false,
+      "next": false
+    },
+    {
+      "capture": "a4-final-results",
+      "width": 1440,
+      "overflow": false,
+      "results": "2 results for “network”",
+      "previous": false,
+      "next": false
+    },
+    {
+      "capture": "a4-final-filtered",
+      "width": 1440,
+      "overflow": false,
+      "results": "1 result for “network”",
+      "previous": false,
+      "next": false
+    },
+    {
+      "capture": "a4-final-ranked",
+      "width": 1440,
+      "overflow": false,
+      "results": "4 results for “rollback”",
+      "previous": false,
+      "next": false
+    },
+    {
+      "capture": "a4-final-sorted",
+      "width": 1440,
+      "overflow": false,
+      "results": "11 results for “DNS”",
+      "previous": false,
+      "next": true
+    },
+    {
+      "capture": "a4-final-pagination",
+      "width": 1440,
+      "overflow": false,
+      "results": "11 results for “DNS”",
+      "previous": true,
+      "next": false
+    },
+    {
+      "capture": "a4-final-no-results",
+      "width": 1440,
+      "overflow": false,
+      "results": "0 results for “quantum storage”",
+      "previous": false,
+      "next": false
+    },
+    {
+      "capture": "a4-final-invalid",
+      "width": 1440,
+      "overflow": false,
+      "previous": false,
+      "next": false
+    },
+    {
+      "capture": "a4-final-telemetry",
+      "width": 1440,
+      "overflow": false,
+      "previous": false,
+      "next": false
+    },
+    {
+      "capture": "mobile-results",
+      "width": 390,
+      "overflow": false
+    },
+    {
+      "focused": 1,
+      "muted": 1
+    },
+    {
+      "reducedMotion": true,
+      "animation": "none"
+    }
+  ],
+  "javascriptErrors": []
+}

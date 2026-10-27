@@ -231,10 +231,13 @@ def register_incident_routes(app, load_it_changes):
                        sorts=SORT_OPTIONS, values=request.args)
         try:
             seed_reviewed_catalog()
-            page = int(request.args.get("page", "1"))
+            try:
+                page = int(request.args.get("page", "1"))
+            except ValueError:
+                raise ValueError("Page must be a positive whole number.") from None
             result = service.search(original_query, sort=sort, page=page, **filters)
         except (ValueError, TypeError) as exc:
-            abort(400, description=str(exc))
+            return render_template("investigation_search.html", search=None, message=str(exc), **context), 400
         except (SQLAlchemyError, RuntimeError):
             db.session.rollback()
             return render_template("investigation_search.html", search=None,

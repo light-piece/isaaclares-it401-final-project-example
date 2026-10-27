@@ -1,13 +1,13 @@
-{% extends "base.html" %}
+{% extends "workspace_base.html" %}
 {% block title %}Saved Change-Risk Reviews · InfraRisk Analyzer{% endblock %}
 {% block content %}
-<section class="intelligence-workspace">
-    <div>
+<section class="saved-workspace">
+    <header class="bind-hero search-heading">
         <p class="eyebrow">Persistent learning workspace</p>
         <h1>Saved Change-Risk Reviews</h1>
         <p>Find prior reviews and retained evidence without changing the saved records.</p>
         <a class="button" href="{{ url_for('start_bind_review') }}">Create saved review</a>
-    </div>
+    </header>
     <form class="filters saved-review-filters" method="get">
         <div>
             <label for="review-query">Text query</label>
@@ -27,6 +27,9 @@
                 {% for value, label in review_outcomes.items() %}<option value="{{ value }}"{% if selected_filters.outcome == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
             </select>
         </div>
+        <details class="more-filters saved-extra-filters" {% if selected_filters.source or selected_filters.evidence_type or selected_filters.cve %}open{% endif %}>
+          <summary>More filters <span>Evidence source, type, and CVE Identifier</span></summary>
+          <div class="saved-evidence-filters">
         <div>
             <label for="evidence-source">Evidence source</label>
             <select id="evidence-source" name="source">
@@ -45,13 +48,15 @@
             <label for="evidence-cve">CVE Identifier</label>
             <input id="evidence-cve" name="cve" type="search" value="{{ selected_filters.cve }}" placeholder="CVE-2026-1234">
         </div>
+          </div>
+        </details>
         <button class="button" type="submit">Find reviews</button>
         <a class="text-link" href="{{ url_for('saved_reviews') }}">Clear filters</a>
     </form>
     {% if reviews %}
-    <div class="change-grid">
+    <div class="change-grid" data-focus-group>
         {% for result in reviews %}{% set review = result.review %}
-        <article class="change-card">
+        <article class="change-card" data-focus-card>
             <p class="eyebrow">{{ review.workflow_stage|replace('-', ' ')|title }} · {{ review.outcome or 'Not yet concluded' }}</p>
             <h2><a href="{{ url_for('saved_review_detail', review_id=review.id) }}">{{ review.title }}</a></h2>
             <p>{{ review.description }}</p>

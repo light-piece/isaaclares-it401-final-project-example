@@ -116,6 +116,10 @@ _Avoid_: Free-form command, production automation
 The workspace where an Operator compares proposed IT Changes, filters them by Risk Level and Change Type, and reviews mitigations before escalation.
 _Avoid_: Dashboard, explore page, approval board
 
+**Incident Case**:
+A source-backed educational record adapted from a public infrastructure incident, outage report, or postmortem. It describes the triggering change, impact, technical cause, and operational lesson. An Incident Case is distinct from an IT Change: the incident has already happened, while an IT Change is proposed work.
+_Avoid_: Live incident, private production record, fictional outage
+
 **Reviewed Evidence**:
 Source material accepted for educational use after its attribution and summary have been checked. Acceptance does not establish that a proposed IT Change or local Affected System is affected.
 _Avoid_: Verified local exposure, approved change
@@ -128,13 +132,25 @@ _Avoid_: Incident Case, proof of failure
 Source-attributed findings from a documented study or technical investigation that inform a Change-Risk Review. Research remains subject to its stated scope and limitations.
 _Avoid_: Incident Case, universal proof
 
+**Evidence Lead**:
+A searchable result that may connect an Incident Case or external source record to an IT Change. An Evidence Lead explains why it matched; it is not proof that the affected system has the same condition.
+_Avoid_: Alert, verdict, automatic finding
+
+**Investigation Brief**:
+A concise human-readable conclusion containing the investigated case or change, source evidence, risk finding, remaining uncertainty, missing control, and recommended next checks.
+_Avoid_: Approval decision, incident ticket, score
+
+**Pawcket**:
+The fictional orange network-professor cat who guides an investigation through an illustrated, interactive character, brief step-specific hints, purposeful reactions, and optional plain-language explanations. Pawcket may challenge reasoning but never makes an approval decision or attacks the Operator's identity or intelligence.
+_Avoid_: Autonomous analyst, approval agent, chatbot verdict
+
 ## Product Language
 
 - Application name: **InfraRisk Analyzer**
 - Tagline: **Review infrastructure changes before they become outages.**
-- Product direction: **IT change-risk analysis for infrastructure operations**
+- Product direction: **Source-backed infrastructure investigation that connects real public incidents to proposed IT Changes**
 - Primary audience: **junior sysadmin and network-ops practitioners**
-- Primary action: **Review Change Risk**
+- Primary action: **Start an Investigation**
 - Assignment 1 route: **`/explore`, presented as the Change Review Board**
 - Assignment 1 data: **six fictional IT Changes: firewall allow rule, DNS cutover, privileged access update, Linux patch window, web app deployment, and SSH hardening config**
 - Assignment 1 sorting: **High Risk first, then Medium, then Low**
@@ -143,5 +159,12 @@ _Avoid_: Incident Case, universal proof
 - Assignment 1 board layout: **filter bar, risk count summary, and dense IT Change cards with review metadata**
 - Future intelligence direction: **AI-generated Risk Summaries that identify Risk Signals, missing review items, mitigation gaps, and rollback concerns**
 - Future persistence direction: **stored IT Changes, Risk Findings, Approval Records, and Audit Trail events**
+- A4 search direction: **Search stored Incident Cases and Change Reviews using source, incident type, technology, change trigger, and relevance filters; normal searches read stored records rather than calling external sources.**
+- A4 source direction: **Use curated source-specific adapters for public incident and reliability material, with source attribution, retrieval timestamps, manual import review, and preserved historical snapshots.**
+- A4 investigation direction: **Investigate a real Incident Case, ask Pawcket for a simple explanation, connect its lesson to a proposed IT Change, and produce an Investigation Brief.**
+- Character direction: **Pawcket is an illustrated interactive character with a small set of purposeful reactions, step-specific hints, and backhanded jokes about weak reasoning or suspicious infrastructure, while keeping technical claims precise and respectful.**
+- A4 interaction direction: **Mission control with one active investigation step at a time, a compact progress rail, progressive evidence reveal, a dismissible Pawcket guide, and a conclusion that replaces the working panel instead of stacking below it. Search exposes common filters first and groups remaining filters under More filters.**
+- Shared UI direction: **Retain the navy, teal, and amber palette while standardizing navigation, typography, spacing, forms, cards, buttons, and notices; support keyboard use, visible focus, readable contrast, reduced motion, and a stacked mobile investigation layout.**
+- Investigation continuity: **The Operator can resume the current investigation or start a new one.**
 - Assignment 1 disclosure: **Demonstration data, not a production change-management or approval system.**
 - Decision boundary: **The application identifies risks and mitigations; it does not approve production changes.**

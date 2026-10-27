@@ -1,0 +1,239 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>InfraRisk Analyzer — Isaac Lares — IT 401 A4</title><style>@page { size: Letter; margin: .55in .55in .65in; }
+    * { box-sizing: border-box; } body { color: #182c3d; font: 10pt/1.48 Arial, sans-serif; margin: 0; }
+    h1,h2,h3 { color: #0b3447; line-height: 1.16; break-after: avoid; } h1 { font-size: 26pt; margin: 24pt 0 12pt; }
+    h2 { border-bottom: 1px solid #a8c9d3; font-size: 16pt; margin: 24pt 0 10pt; padding-bottom: 6pt; }
+    h3 { font-size: 12pt; margin: 18pt 0 8pt; } p { margin: 8pt 0; orphans: 3; widows: 3; }
+    a { color: #006b80; text-decoration: underline; overflow-wrap: anywhere; } li { margin-bottom: 5pt; }
+    code { background: #eef3f6; font: 8.4pt/1.45 Menlo, monospace; overflow-wrap: anywhere; }
+    pre { background: #eef3f6; border-left: 3px solid #118b98; font: 8pt/1.5 Menlo, monospace; padding: 12pt; white-space: pre-wrap; overflow-wrap: anywhere; break-inside: avoid; }
+    table { border-collapse: collapse; font-size: 8.2pt; line-height: 1.4; margin: 12pt 0; width: 100%; }
+    thead { display: table-header-group; } th { background: #123b50; color: #fff; text-align: left; }
+    th,td { border: 1px solid #c9d7df; padding: 7pt; vertical-align: top; overflow-wrap: anywhere; } tr { break-inside: avoid; }
+    tbody tr:nth-child(even) { background: #f2f7f9; } figure { margin: 14pt 0 24pt; break-inside: avoid; }
+    figure img { display: block; margin: 0 auto; max-height: 6.7in; object-fit: contain; width: 100%; }
+    figure img.mobile { max-height: 6.4in; width: auto; max-width: 100%; } figcaption { color: #536b7d; font-size: 8.7pt; margin-top: 8pt; }
+    .cover { break-after: page; min-height: 8.6in; padding: 26pt 16pt 0; border-top: 7px solid #12a7ac; }
+    .kicker { color: #007983; font-size: 11pt; font-weight: 700; letter-spacing: 2pt; text-transform: uppercase; }
+    .cover h1 { font-size: 54pt; letter-spacing: -2pt; margin: 44pt 0 18pt; } .subtitle { font-size: 20pt; max-width: 400pt; line-height: 1.3; }
+    .metrics { display: flex; gap: 10pt; margin: 38pt 0; } .metrics div { background: #edf5f7; border-top: 3px solid #1b9baa; flex: 1; padding: 12pt; }
+    .metrics b,.metrics span { display: block; } .metrics b { font-size: 16pt; } .metrics span { font-size: 8pt; margin-top: 5pt; }
+    .branch { margin-top: 35pt; } .disclosure { color: #536b7d; font-size: 9pt; margin-top: 26pt; max-width: 420pt; }
+    .rubric { break-after: page; } .report > h1:first-child { margin-top: 0; }
+    </style></head><body><section class="cover"><p class="kicker">IT 401 · Assignment 4</p><h1>InfraRisk<br>Analyzer</h1>
+    <p class="subtitle">Expanding the Web Intelligence Application with Search</p>
+    <p><strong>Isaac Lares</strong><br>Submission evidence · 2026-10-27 UTC</p>
+    <div class="metrics"><div><b>MySQL</b><span>Verified persistence</span></div><div><b>7 queries</b><span>Measured retrieval evaluation</span></div><div><b>10 captures</b><span>Desktop and mobile evidence</span></div></div>
+    <p class="branch">Branch: <a href="https://github.com/light-piece/isaaclares-it401-final-project-example/tree/isaaclares-it401-a4/">isaaclares-it401-a4</a></p>
+    <p class="disclosure">Educational source-backed investigations and fictional proposed IT Changes. Search matches inform human review; the application grants no production approval.</p></section>
+    <section class="rubric"><h1>Submission guide</h1><p>This report contains the complete A4 README and its screenshots. The table maps the supplied grading rubric to the evidence; it does not assign a predicted grade.</p>
+    <table><thead><tr><th>Rubric category</th><th>Points</th><th>Evidence in this report</th></tr></thead><tbody><tr><td>Search interface and query processing</td><td>15</td><td>GET interface, normalization, preserved input, Manning discussion</td></tr><tr><td>Multi-field retrieval and Boolean filtering</td><td>20</td><td>Searchable Information; parameterized OR fields / AND filters</td></tr><tr><td>Sorting and relevance ranking</td><td>15</td><td>SQL CASE weights, four orderings, ranking screenshot</td></tr><tr><td>Pagination and results presentation</td><td>10</td><td>SQL LIMIT/OFFSET, Previous/Next, result range and screenshots</td></tr><tr><td>Search telemetry</td><td>10</td><td>Persisted MySQL rows and telemetry screenshot</td></tr><tr><td>Reliability and error handling</td><td>10</td><td>Error-state table, MySQL checks and regression coverage</td></tr><tr><td>Search evaluation</td><td>10</td><td>Seven judged queries; intent-based precision, recall and refinement</td></tr><tr><td>Application organization</td><td>5</td><td>Routes, retrieval service, models, templates and directory tree</td></tr><tr><td>Documentation and PDF evidence</td><td>5</td><td>README, schema, installation, environment, screenshots and this PDF</td></tr></tbody></table>
+    <h2>Verification record</h2><p>Configured MySQL database: 5 curated source records and 12 labeled demonstration reviews. Existing records were preserved. CRUD was verified across separate application instances with a disposable review.</p>
+    <pre>Verification date: 2026-10-27 UTC
+Command: .venv/bin/python -m pytest -q
+Result: 171 passed in 4.53s
+
+Database checks:
+A3 disposable MySQL CRUD smoke check passed across separate application instances.
+A4 MySQL verification passed: 7 judged queries and 8 reliability/pagination/telemetry checks.
+Browser: 1440px desktop and 390px mobile; no horizontal page overflow or JavaScript exceptions.</pre><p>Raw verification: docs/a4/verification.json. Browser checks: docs/a4/browser-verification.json.</p></section><main class="report"><h1 id="infrarisk-analyzer-a4-search-and-information-retrieval">InfraRisk Analyzer — A4: Search and Information Retrieval</h1>
+<p><strong>Student:</strong> Isaac Lares · <strong>Course:</strong> IT 401 · <strong>Assignment:</strong> A4</p>
+<p><strong>Submission branch:</strong> <a href="https://github.com/light-piece/isaaclares-it401-final-project-example/tree/isaaclares-it401-a4">isaaclares-it401-a4</a></p>
+<h2 id="project-overview">Project Overview</h2>
+<p>InfraRisk Analyzer helps junior sysadmins, network-operations practitioners, and DevOps learners review infrastructure changes before they become outages. It extends the A3 Flask and Flask-SQLAlchemy application with search over information retained in MySQL. Operators can locate public incident lessons and saved Change-Risk Reviews, inspect source evidence, and prepare an Investigation Brief.</p>
+<p>Search improves the existing application by replacing manual browsing with normalized keyword queries, combined filters, transparent ranking, sorting, pagination, and retrieval feedback. Public incident summaries remain distinct from fictional proposed IT Changes. A relevant result supports investigation; it does not establish local exposure or approve production work.</p>
+<p>The A4 submission includes this README, the <a href="https://github.com/light-piece/isaaclares-it401-final-project-example/blob/isaaclares-it401-a4/docs/submission/InfraRisk-Analyzer-A4.pdf">PDF report</a>, its <a href="https://github.com/light-piece/isaaclares-it401-final-project-example/blob/isaaclares-it401-a4/docs/submission/a4-submission.html">HTML source</a>, measured <a href="https://github.com/light-piece/isaaclares-it401-final-project-example/blob/isaaclares-it401-a4/docs/a4/verification.json">MySQL verification</a>, and <a href="https://github.com/light-piece/isaaclares-it401-final-project-example/blob/isaaclares-it401-a4/docs/a4/browser-verification.json">browser verification</a>.</p>
+<h2 id="current-features-through-a4">Current Features Through A4</h2>
+<ul>
+<li>Homepage and Change Review Board with six fictional IT Changes, manually assigned Risk Levels, mitigations, and Rollback Plans.</li>
+<li>NVD CVE API integration for JSON acquisition and CISA KEV webpage scraping, source attribution, normalization, and graceful source failures.</li>
+<li>MySQL persistence through Flask-SQLAlchemy models; create, read, update, and delete saved reviews and retain selected Evidence Artifacts.</li>
+<li>Guided BIND remediation with inspection, interpretation, a bounded Remediation Plan, local-lab authorization, registered actions, DNS Verification Checks, and recovery.</li>
+<li>Dedicated GET search across multiple fields, Boolean filters, four sorting options, rule-based relevance, ten-result SQL pagination, and clear query/error states.</li>
+<li>Persistent Search Telemetry, reviewed evidence publication, browser-owned investigation history, and immutable evidence copies in completed briefs.</li>
+<li>Responsive navy/teal cards, optional card focus, animated packet paths, keyboard controls, motion pause, and reduced-motion support.</li>
+</ul>
+<h2 id="search-and-retrieval-features">Search and Retrieval Features</h2>
+<p>Open <code>/investigations/search</code>, enter a keyword or phrase, and press <strong>Search evidence</strong>. The form uses GET; the original query stays in the URL and input. <strong>Clear search and filters</strong> starts a new search. Before a keyword is entered, the screen explains how to search while showing the reviewed library. Submitting only whitespace displays an empty-query message and safely continues library browsing.</p>
+<p>Example: <code>/investigations/search?q=network&amp;source=AWS&amp;sort=relevance&amp;page=1</code>.</p>
+<p>Optional filters are source organization, evidence purpose, incident type, and affected technology. Filters combine with AND and can be changed or cleared in the form. Sorting offers relevance, newest, oldest, and alphabetical title. Each result includes its record type, title, source when applicable, impact or description, match reason, and detail link. The interface reports the result count, current page, and displayed range.</p>
+<h2 id="search-workflow">Search Workflow</h2>
+<pre><code>GET query and filters
+  → preserve original query for display
+  → normalize whitespace and case; split into terms
+  → validate query, filters, sort, and page
+  → retrieve accepted MySQL records with parameterized SQLAlchemy predicates
+  → combine keyword and metadata filters
+  → rank or sort in SQL
+  → COUNT + LIMIT 10 + OFFSET
+  → load only the selected page&#x27;s records
+  → display results, range, and Previous/Next navigation
+  → persist best-effort Search Telemetry</code></pre>
+<p>Database querying selects records that satisfy conditions. Information retrieval adds an interpretation of usefulness: searchable field choices, query normalization, relevance signals, match explanations, and precision/recall evaluation. This application implements a small retrieval system on top of relational queries; it does not claim semantic understanding.</p>
+<h2 id="searchable-information-and-design-decisions">Searchable Information and Design Decisions</h2>
+<table><thead><tr><th>Model</th><th>Searchable fields</th><th>Filters and metadata</th><th>Reason for the choices</th></tr></thead><tbody>
+<tr><td>IncidentCase</td><td>title, searchable_text, technology, incident_type</td><td>source_organization, source_type, incident_type, technology; accepted review status is mandatory</td><td>Title describes the event; searchable text captures its operational lesson; technology/type connect the lesson to proposed work.</td></tr>
+<tr><td>ChangeRiskReview</td><td>title, description</td><td>Existing Saved Reviews also filter stage, outcome, evidence source/type, and CVE; timestamps and affected-system context remain metadata</td><td>Titles and descriptions express the Operator&#x27;s proposed work. Including notes or audit messages would add incidental matches.</td></tr>
+<tr><td>EvidenceArtifact</td><td>Available through the A3 Saved Reviews retrieval surface</td><td>Source, CVE, retrieved_at, and owning review</td><td>Retained vulnerability evidence stays attached to its review; A4 mixed search does not present it as an independent incident.</td></tr>
+</tbody></table>
+<p>A4 search includes saved Change-Risk Reviews for a nonempty query when no incident-only filter is active. Source, evidence-purpose, incident-type, or technology filters scope results to reviewed source records because saved reviews do not share those source fields. The interface and record-type labels make this boundary explicit.</p>
+<p>Five curated source records are included: three Incident Cases (AWS EBS 2011, AWS S3 2017, Cloudflare 2022) and two Industry Guidance records (IBM and Splunk). The model also supports Research; the initial catalog contains no Research record. Publication date, original URL, snapshot date, review status, and source attribution are metadata rather than extra keyword fields.</p>
+<h2 id="query-processing-and-manning">Query Processing and Manning</h2>
+<p><code>normalize_query</code> removes surrounding and repeated whitespace with <code>split</code>/<code>join</code>, then applies <code>casefold</code>. The original input is retained separately for display and telemetry. Normalized queries are limited to 200 characters. Terms are split on whitespace; every term must match at least one searchable field. A phrase is therefore interpreted as an AND of terms, not a quoted adjacency expression.</p>
+<p>This relates to Manning, Raghavan, and Schütze&#x27;s distinction between <strong>tokenization</strong> (dividing text into useful units) and <strong>normalization</strong> (making superficial variants comparable). This implementation uses simple whitespace tokens, case-insensitive matching, and whitespace normalization. It does not implement a linguistic tokenizer, stemming, punctuation removal, synonym expansion, or an inverted index. SQL column matching uses case-insensitive <code>ILIKE</code> semantics; MySQL implements this through SQLAlchemy&#x27;s lowered <code>LIKE</code> expressions. Unicode case-folding and database collation are not a complete language-normalization system.</p>
+<p>References: Manning, Raghavan, and Schütze, <em>Introduction to Information Retrieval</em>, Chapter 2, <a href="https://nlp.stanford.edu/IR-book/html/htmledition/tokenization-1.html">Tokenization</a> and <a href="https://nlp.stanford.edu/IR-book/html/htmledition/normalization-equivalence-classing-of-terms-1.html">Normalization</a>.</p>
+<h2 id="retrieval-strategy-boolean-filtering-and-ranking">Retrieval Strategy, Boolean Filtering, and Ranking</h2>
+<p>All queries use SQLAlchemy expressions and bound parameters. SQL wildcard characters <code>%</code>, <code>_</code>, and backslash in user input are escaped so they are searched literally. No raw user input is inserted into manually constructed SQL. For each term, searchable fields combine with OR; terms and selected filters combine with AND. Pending or rejected source records are excluded.</p>
+<p>Relevance is computed with SQL CASE expressions before pagination:</p>
+<table><thead><tr><th>Signal</th><th>Source record contribution</th><th>Saved review contribution</th></tr></thead><tbody>
+<tr><td>Exact normalized title</td><td>+1000, plus other matching field signals</td><td>1000 total</td></tr>
+<tr><td>Title term match</td><td>+100 per matching term</td><td>+100 if any title term matches</td></tr>
+<tr><td>Technology term match</td><td>+40 per term</td><td>Not applicable</td></tr>
+<tr><td>Incident-type term match</td><td>+30 per term</td><td>Not applicable</td></tr>
+<tr><td>Evidence text / description</td><td>+10 per evidence-text term</td><td>+10 per occurrence, capped at three occurrences per term</td></tr>
+</tbody></table>
+<p>These signals favor explicit event/change names and affected technology over incidental background text. They are review aids, not Risk Levels. Title and stable record identifiers break ties. Alternate ordering uses publication date for source records and update time for saved reviews. Unknown publication dates sort before known dates in oldest-first order.</p>
+<p>Filtered source and review projections are combined with SQL <code>UNION ALL</code>. The database counts candidates, orders by score/date/title, and applies <code>LIMIT</code> and <code>OFFSET</code>. Only up to ten selected records are then hydrated. Ten results balance visible context and manageable page length. Previous/Next and a bounded numbered page window preserve every query, filter, and sort parameter. Tests verify that full model rows are loaded only for selected IDs, rather than retrieving all matches and slicing them in Python.</p>
+<h2 id="search-telemetry">Search Telemetry</h2>
+<p>The MySQL <code>search_telemetry</code> table stores original query, normalized query, UTC timestamp, total matching result count, filters, sort, page, and a no-result flag. Optional fields support selected case, selected rank, and event type. Investigation activities can identify a case; accurate query-to-click rank attribution is deferred, so activity events leave rank empty. Result count describes all matches before pagination, not just the current page.</p>
+<p>Telemetry can identify common queries, zero-result searches, filter refinements, and ranking weaknesses. It can guide synonym suggestions, source coverage, or later recommendations. Search Telemetry intentionally records no identity, IP address, credentials, or contact information. Queries should contain infrastructure keywords, not secrets. A failed telemetry commit is rolled back and reported without discarding the result page.</p>
+<p>For submission evidence, <code>scripts/a4_demo_server.py</code> exposes a local-only demonstration page for a fixed allowlist of rubric queries. That route reads persisted MySQL rows and is absent from the normal application. The screenshot below shows actual stored search events rather than fabricated history.</p>
+<h2 id="database-schema">Database Schema</h2>
+<p>The existing A3 tables remain in MySQL. A4 adds source records, revisions, investigations, briefs, and telemetry. All tables use SQLAlchemy models; the six original IT Changes remain demonstration JSON context, separate from database-backed saved reviews.</p>
+<table><thead><tr><th>Table</th><th>Primary key</th><th>Important attributes</th><th>Relationships / purpose</th></tr></thead><tbody>
+<tr><td>controlled_scenarios</td><td>id, integer</td><td>key, title, affected-system context</td><td>Registers bounded scenarios; one scenario has many reviews.</td></tr>
+<tr><td>change_risk_reviews</td><td>id, UUID string</td><td>title, description, notes, workflow_stage/state, outcome, timestamps</td><td>scenario_id references controlled_scenarios; parent of retained evidence, preview, and Audit Trail.</td></tr>
+<tr><td>intelligence_discoveries</td><td>review_id</td><td>token, query_context, candidates, created_at</td><td>review_id references one saved review; latest bounded preview.</td></tr>
+<tr><td>evidence_artifacts</td><td>id, integer</td><td>title, description, source, CVE, URL, timestamps, source_data</td><td>review_id references saved review; source and identifier unique within review.</td></tr>
+<tr><td>audit_events</td><td>id, integer</td><td>event_type, message, created_at</td><td>review_id references saved review.</td></tr>
+<tr><td>incident_cases</td><td>id, integer</td><td>title, source, type, technology, searchable_text, review status, publication/snapshot metadata</td><td>Parent of source revisions, investigation runs, briefs, and optional telemetry selection.</td></tr>
+<tr><td>evidence_revisions</td><td>id, integer</td><td>payload JSON, review_status, created_at</td><td>incident_case_id references source record; preserves prior source payloads.</td></tr>
+<tr><td>investigation_runs</td><td>id, UUID string</td><td>browser_id, state JSON, started_at, updated_at</td><td>incident_case_id references source record; retains progress and exact evidence copies.</td></tr>
+<tr><td>investigation_briefs</td><td>id, integer</td><td>finding, uncertainty, control, next checks, source snapshot, change_ticket</td><td>incident_case_id references source record; change_ticket associates original JSON change context.</td></tr>
+<tr><td>search_telemetry</td><td>id, integer</td><td>original/normalized query, created_at, filters, sort, page, result_count, no_results</td><td>selected_case_id optionally references incident_cases; selected_rank optional.</td></tr>
+</tbody></table>
+<p>Expanded relationships are documented in <a href="https://github.com/light-piece/isaaclares-it401-final-project-example/blob/isaaclares-it401-a4/docs/a4/data-model.md">data-model.md</a>. Deleting a saved review cascades only its owned preview, Evidence Artifacts, and Audit Events. Source review revisions preserve accepted evidence while a replacement awaits review.</p>
+<h2 id="installation-instructions">Installation Instructions</h2>
+<p>Use Python 3.10 or newer and an available MySQL database. SQLite is restricted to the automated testing profile; it is not the A4 submission database.</p>
+<pre><code>git clone https://github.com/light-piece/isaaclares-it401-final-project-example.git
+cd isaaclares-it401-final-project-example
+git switch isaaclares-it401-a4
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env</code></pre>
+<p>Configure <code>.env</code> with your own MySQL URI and credentials. The URI format is illustrative; real values are never included in the report. For an SSL-enabled provider such as Aiven, keep its CA certificate in ignored <code>instance/ca.pem</code> and add <code>ssl_ca=/absolute/path/to/instance/ca.pem</code> to the URI&#x27;s query string.</p>
+<pre><code>flask --app app init-db
+flask --app app seed-bind-scenario
+python scripts/a4_verify.py
+FLASK_ENV=production flask --app app run --host 127.0.0.1 --port 5000</code></pre>
+<p>Open <code>http://127.0.0.1:5000/investigations/search</code>. <code>init-db</code> performs the repository&#x27;s additive schema initialization: it creates missing A4 tables without deleting A3 records and handles the existing notes-column upgrade. No separate Alembic migration system is installed. The verification script adds twelve clearly labeled fictional lab reviews idempotently and seeds five reviewed source records. Existing user reviews are preserved. The fixed counts in the evaluation describe that submission corpus; adding other records can change results.</p>
+<h2 id="environment-variables">Environment Variables</h2>
+<table><thead><tr><th>Variable</th><th>Required / purpose</th></tr></thead><tbody>
+<tr><td>DATABASE_URL</td><td>Required outside testing. MySQL URI using mysql:// or mysql+pymysql:// with host, database, username, password, and optional TLS settings.</td></tr>
+<tr><td>SECRET_KEY</td><td>Configure a private random value for a deployed application; signs browser sessions.</td></tr>
+<tr><td>NVD_API_KEY</td><td>Required for successful NVD acquisition. Stored search and rubric verification do not call NVD.</td></tr>
+<tr><td>NVD_API_URL</td><td>Optional test endpoint override; defaults to the NVD CVE API.</td></tr>
+<tr><td>CISA_KEV_URL</td><td>Optional test override; defaults to the CISA KEV catalog webpage.</td></tr>
+<tr><td>BIND_ADAPTER_MODE</td><td>deterministic by default; local-docker selects the registered Docker lab.</td></tr>
+<tr><td>FLASK_ENV</td><td>production or development requires MySQL; testing is for offline automated checks.</td></tr>
+<tr><td>PROTOTYPE_MODE</td><td>Optional; enables throwaway visual prototypes only when set to 1.</td></tr>
+</tbody></table>
+<p>The application loads <code>.env</code> through python-dotenv. <code>.env</code>, <code>instance/</code>, local databases, and virtual environments are ignored. API_KEY and AI_SERVICE_API_KEY are legacy placeholders and are not needed for A4 search.</p>
+<h2 id="reliability-and-error-handling">Reliability and Error Handling</h2>
+<table><thead><tr><th>Condition</th><th>Visible behavior / transaction handling</th></tr></thead><tbody>
+<tr><td>Before search / empty query</td><td>Explains keyword search; safely browses the reviewed library with an explicit empty-query message when submitted.</td></tr>
+<tr><td>Invalid filter or sort</td><td>HTTP 400 with a useful message and the search form preserved.</td></tr>
+<tr><td>Invalid, negative, or nonexistent page</td><td>HTTP 400 with a page hint; retains the entered query.</td></tr>
+<tr><td>Query or technology filter over 200 characters</td><td>HTTP 400 with the length limit.</td></tr>
+<tr><td>No matching records</td><td>HTTP 200 with zero results, broader-query/filter guidance, and clear-search action.</td></tr>
+<tr><td>Database connection/query failure</td><td>Rolls back and returns HTTP 503 with a helpful storage/search message; no traceback in the response.</td></tr>
+<tr><td>Telemetry failure</td><td>Rolls back the failed write; results remain visible with a non-blocking notice.</td></tr>
+<tr><td>Missing source fields / failed acquisition</td><td>Import boundary validates required fields; incomplete or unavailable material does not become accepted evidence.</td></tr>
+<tr><td>Failed investigation write</td><td>Rollback preserves earlier saved progress; completed briefs retain their evidence copies.</td></tr>
+</tbody></table>
+<p>NVD/CISA rate limits, network errors, malformed responses, missing keys, and partial source availability keep understandable A3 error states. A missing CISA result never means a proposed change is safe.</p>
+<h2 id="search-evaluation">Search Evaluation</h2>
+<p>The evaluation ran against the configured <strong>MySQL</strong> database on 2026-10-27 UTC. The judged corpus contains five curated source records and twelve fictional saved lab reviews. Expected relevant records were specified from the Operator&#x27;s information need before retrieving results. This is a small controlled evaluation, not a claim of broad incident coverage. <a href="https://github.com/light-piece/isaaclares-it401-final-project-example/blob/isaaclares-it401-a4/docs/a4/verification.json">Raw measurements</a> and <a href="https://github.com/light-piece/isaaclares-it401-final-project-example/blob/isaaclares-it401-a4/docs/a4/retrieval-evaluation.md">evaluation details</a> preserve the returned records.</p>
+<table><thead><tr><th>Query / intent</th><th>Expected useful records</th><th>Actual results and ranking</th><th>Precision / recall</th><th>False positives or misses</th></tr></thead><tbody>
+<tr><td>network traffic — EBS traffic-shift incident</td><td>AWS EBS 2011 case</td><td>One result; expected case first</td><td>1/1 useful; 1/1 expected found</td><td>None</td></tr>
+<tr><td>DNS cutover — student-portal proposed work</td><td>DNS Cutover for Student Portal</td><td>One saved review, first</td><td>1/1; 1/1</td><td>None</td></tr>
+<tr><td>BGP — routing-policy incident</td><td>Cloudflare 2022 case</td><td>One result; expected case first</td><td>1/1; 1/1</td><td>None</td></tr>
+<tr><td>shared responsibilities — cloud duties</td><td>IBM shared-responsibility guidance</td><td>One result; expected guidance first</td><td>1/1; 1/1</td><td>None</td></tr>
+<tr><td>rollback — routing-policy recovery intent</td><td>Cloudflare 2022 case</td><td>Four results: BIND review, AWS EBS case, Cloudflare case, DNS cutover review; useful case third</td><td>1/4 useful (25%); 1/1 expected found</td><td>Three off-intent matches; no expected record missed</td></tr>
+<tr><td>quantum storage — absent subject</td><td>No record expected</td><td>Zero results; useful no-results guidance</td><td>Precision/recall not applicable to empty expected and returned sets</td><td>None</td></tr>
+<tr><td>rollback + source Cloudflare — refinement</td><td>Cloudflare 2022 case</td><td>One result; expected case first</td><td>1/1; 1/1</td><td>None</td></tr>
+</tbody></table>
+<p>Precision asks how many returned results are useful for the stated intent; recall asks how many expected useful records were found. The broad rollback query demonstrates that matching a term is insufficient to infer intent. The existing source filter improves this query from 25% to 100% precision in the judged corpus. A future improvement is to suggest source/technology refinements after broad searches, then evaluate their effect with a larger, independently judged dataset. Synonyms and stemming could improve recall for wording variants, but are not implemented.</p>
+<h2 id="verification">Verification</h2>
+<p>Run automated regression tests and the real MySQL checks separately:</p>
+<pre><code>python -m pytest -q
+python scripts/a3_mysql_smoke.py
+python scripts/a4_verify.py</code></pre>
+<p>The automated suite uses SQLite and mocked external services for deterministic regression coverage. The A3 smoke check exercises create/read/update/delete across separate application instances against the configured MySQL database and removes only its own disposable review. The A4 verifier exercises seven judged queries, stored telemetry, invalid/empty searches, literal wildcards, and database pagination against MySQL. Its labeled educational fixture records remain available for demonstration.</p>
+<p>The captured evidence reports actual MySQL reads; it is separate from offline unit tests. Browser checks cover desktop and mobile overflow, focus controls, and reduced motion. To reproduce captures, run <code>python scripts/a4_demo_server.py</code>, launch local headless Chrome with debugging port 9237, then run <code>node scripts/a4_capture.mjs</code>. The documentation server binds only to localhost and adds the fixed-query telemetry evidence page.</p>
+<h2 id="screenshots">Screenshots</h2>
+<p>All following captures come from the configured MySQL-backed application. The pagination records are labeled fictional demonstration reviews. Source dates and attribution remain visible in their evidence-detail screens.</p>
+<h3 id="dedicated-search-form">Dedicated search form</h3>
+<figure><img src="../screenshots/a4-final-search-form.png" alt="GET search form with keyword, common filters, and additional filters"><figcaption>GET search form with keyword, common filters, and additional filters</figcaption></figure>
+<h3 id="keyword-results">Keyword results</h3>
+<figure><img src="../screenshots/a4-final-results.png" alt="Network results identify record type, source, match reason, and evidence link"><figcaption>Network results identify record type, source, match reason, and evidence link</figcaption></figure>
+<h3 id="combined-boolean-filters">Combined Boolean filters</h3>
+<figure><img src="../screenshots/a4-final-filtered.png" alt="Keyword plus AWS, Incident Evidence, Network, and storage filters"><figcaption>Keyword plus AWS, Incident Evidence, Network, and storage filters</figcaption></figure>
+<h3 id="relevance-ranking">Relevance ranking</h3>
+<figure><img src="../screenshots/a4-final-ranked.png" alt="Rollback query showing title matches before source-text matches"><figcaption>Rollback query showing title matches before source-text matches</figcaption></figure>
+<h3 id="alphabetical-sorting">Alphabetical sorting</h3>
+<figure><img src="../screenshots/a4-final-sorted.png" alt="DNS results sorted alphabetically by title"><figcaption>DNS results sorted alphabetically by title</figcaption></figure>
+<h3 id="preserved-pagination">Preserved pagination</h3>
+<figure><img src="../screenshots/a4-final-pagination.png" alt="Page two of DNS results with Previous link, page count, range, and preserved sort"><figcaption>Page two of DNS results with Previous link, page count, range, and preserved sort</figcaption></figure>
+<h3 id="no-results-feedback">No-results feedback</h3>
+<figure><img src="../screenshots/a4-final-no-results.png" alt="Quantum storage query with zero results and recovery guidance"><figcaption>Quantum storage query with zero results and recovery guidance</figcaption></figure>
+<h3 id="persisted-mysql-telemetry">Persisted MySQL telemetry</h3>
+<figure><img src="../screenshots/a4-final-telemetry.png" alt="Search Telemetry rows read from MySQL with query, timestamp, count, sort, page, and no-result status"><figcaption>Search Telemetry rows read from MySQL with query, timestamp, count, sort, page, and no-result status</figcaption></figure>
+<h3 id="invalid-page-feedback">Invalid-page feedback</h3>
+<figure><img src="../screenshots/a4-final-invalid.png" alt="Invalid page number preserves the keyword and displays a useful error"><figcaption>Invalid page number preserves the keyword and displays a useful error</figcaption></figure>
+<h3 id="mobile-search-results">Mobile search results</h3>
+<figure><img class="mobile" src="../screenshots/a4-final-mobile.png" alt="390-pixel mobile search results without horizontal page overflow"><figcaption>390-pixel mobile search results without horizontal page overflow</figcaption></figure>
+<h2 id="external-information-and-source-provenance">External Information and Source Provenance</h2>
+<p>NVD acquisition uses the <a href="https://nvd.nist.gov/developers/vulnerabilities">NVD CVE API</a>; CISA enrichment parses the public <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">KEV catalog</a>. Operators explicitly retain selected A3 Evidence Artifacts in MySQL. Those acquisition flows remain available; A4 search reads stored data and does not invoke them for every query.</p>
+<p>Curated educational snapshots are adapted from the <a href="https://aws.amazon.com/message/65648/">AWS EBS report</a>, <a href="https://aws.amazon.com/message/41926/">AWS S3 report</a>, <a href="https://blog.cloudflare.com/cloudflare-outage-on-june-21-2022/">Cloudflare postmortem</a>, <a href="https://cloud.ibm.com/docs/overview?topic=overview-shared-responsibilities">IBM responsibility documentation</a>, and <a href="https://help.splunk.com/en/splunk-cloud-platform/alert-and-respond/splunk-on-call/reports/about-the-splunk-on-call-post-incident-review">Splunk post-incident review documentation</a>. They are attributed summaries, not live source copies. Industry Guidance is labeled separately from Incident Cases. Source updates are reviewed separately; previous accepted revisions and completed briefs remain explainable.</p>
+<h2 id="application-organization-and-project-structure">Application Organization and Project Structure</h2>
+<pre><code>app.py                         Flask factory; MySQL configuration
+config.py                      Environment profiles; SQLite restricted to testing
+extensions.py                  Shared Flask-SQLAlchemy extension
+models/__init__.py             Persisted review, source, investigation, telemetry models
+routes/main.py                 Existing home, CRUD, BIND, external-review routes
+routes/incident_evidence.py    Search request validation and investigation presentation
+services/incident_investigation.py Search application seam, normalization, feedback, telemetry
+services/stored_search.py      Parameterized SQL filtering, scoring, union, pagination
+services/evidence_catalog.py   Attributed educational source snapshots
+services/evidence_library.py   Publication review and preserved revisions
+services/nvd_service.py        External JSON acquisition
+services/cisa_kev_service.py   External HTML acquisition and parsing
+services/bind_remediation_workflow.py Bounded lab workflow and adapter interfaces
+database_commands.py           Additive schema initialization and scenario seed
+templates/investigation_search.html GET form, results, states, navigation
+templates/workspace_base.html  Shared motion and workspace presentation
+static/                       Styles and keyboard/motion interactions
+scripts/a3_mysql_smoke.py      Disposable MySQL CRUD verification
+scripts/a4_verify.py           MySQL corpus, query judgments, and measured checks
+scripts/a4_demo_server.py      Local MySQL documentation server
+scripts/a4_capture.mjs         Browser screenshots and PDF rendering
+scripts/build_a4_report.py     README-to-HTML submission renderer
+tests/                        Route, retrieval, service, workflow regression tests
+docs/a4/                      Schema, evaluation, raw verification evidence
+docs/screenshots/             Submission screenshots
+docs/submission/              A1–A4 reports and HTML sources</code></pre>
+<p>Search responsibilities are split among request handling, retrieval/service logic, models, and templates. No advanced architecture pattern is required to follow the GET → SQLAlchemy → MySQL → results flow.</p>
+<h2 id="known-limitations">Known Limitations</h2>
+<ul>
+<li>Substring matching has no synonyms, stemming, phrase adjacency, typo tolerance, embeddings, or personalization.</li>
+<li>Relevance is rule-based and can rank off-intent title matches above useful background evidence, as the rollback evaluation shows.</li>
+<li>Leading-wildcard LIKE queries and CASE ranking can scan many candidate rows. SQL pagination bounds application memory; it does not provide a full-text index.</li>
+<li>The small curated catalog and fictional reviews support education, not exhaustive vulnerability or incident coverage.</li>
+<li>Newest/oldest ordering mixes source publication dates with saved-review update dates; unknown source dates are disclosed.</li>
+<li>Browser-owned investigations have no authenticated account or cross-device identity. Clearing the session cookie loses access to that browser&#x27;s investigation history.</li>
+<li>Deterministic BIND adapters simulate local actions by default. The registered Docker adapter is optional; production execution is outside scope.</li>
+<li>Public source summaries are snapshots. Normal searches do not refresh external sources.</li>
+</ul>
+<h2 id="future-work-a5-and-later">Future Work — A5 and Later</h2>
+<p>Evaluate MySQL full-text indexing or a dedicated retrieval index, add query suggestions and source-refinement prompts, and test synonym handling against a larger relevance judgment set. Later work may introduce embeddings, semantic retrieval, recommendations, and retrieval-augmented explanations grounded in retained evidence. Accurate query-to-click attribution, authenticated accounts, and personalized ranking require additional identity and privacy design. None is claimed as implemented in A4.</p></main></body></html>

@@ -1,376 +1,298 @@
-# Isaac Lares, COURSE: IT401, Assignment: A3
+# InfraRisk Analyzer — A4: Search and Information Retrieval
 
-# Application Name: InfraRisk Analyzer
+**Student:** Isaac Lares · **Course:** IT 401 · **Assignment:** A4
+
+**Submission branch:** [isaaclares-it401-a4](https://github.com/light-piece/isaaclares-it401-final-project-example/tree/isaaclares-it401-a4)
 
 ## Project Overview
 
-**Review infrastructure changes before they become outages.**
+InfraRisk Analyzer helps junior sysadmins, network-operations practitioners, and DevOps learners review infrastructure changes before they become outages. It extends the A3 Flask and Flask-SQLAlchemy application with search over information retained in MySQL. Operators can locate public incident lessons and saved Change-Risk Reviews, inspect source evidence, and prepare an Investigation Brief.
 
-InfraRisk Analyzer is a Flask application for junior sysadmins, network-ops practitioners, and DevOps learners. It extends the locally stored Assignment 1 Change Review Board with persistent Change-Risk Reviews: an Operator can inspect a controlled BIND scenario, retain source-attributed External Intelligence, and resume a bounded remediation workflow from MySQL. This submission was verified with the instructor-approved Aiven MySQL fallback after CI-Keys SSH access was unavailable.
+Search improves the existing application by replacing manual browsing with normalized keyword queries, combined filters, transparent ranking, sorting, pagination, and retrieval feedback. Public incident summaries remain distinct from fictional proposed IT Changes. A relevant result supports investigation; it does not establish local exposure or approve production work.
 
-The application keeps source facts separate from the Operator's manually assigned Risk Level. External Intelligence informs a Change-Risk Review; it does not approve, block, or modify an IT Change.
+The A4 submission includes this README, the [PDF report](docs/submission/InfraRisk-Analyzer-A4.pdf), its [HTML source](docs/submission/a4-submission.html), measured [MySQL verification](docs/a4/verification.json), and [browser verification](docs/a4/browser-verification.json).
 
-> Demonstration data, not a production change-management or approval system. The IT Changes are fictional, and the application is not an approval authority.
+## Current Features Through A4
 
-## External Information Sources
+- Homepage and Change Review Board with six fictional IT Changes, manually assigned Risk Levels, mitigations, and Rollback Plans.
+- NVD CVE API integration for JSON acquisition and CISA KEV webpage scraping, source attribution, normalization, and graceful source failures.
+- MySQL persistence through Flask-SQLAlchemy models; create, read, update, and delete saved reviews and retain selected Evidence Artifacts.
+- Guided BIND remediation with inspection, interpretation, a bounded Remediation Plan, local-lab authorization, registered actions, DNS Verification Checks, and recovery.
+- Dedicated GET search across multiple fields, Boolean filters, four sorting options, rule-based relevance, ten-result SQL pagination, and clear query/error states.
+- Persistent Search Telemetry, reviewed evidence publication, browser-owned investigation history, and immutable evidence copies in completed briefs.
+- Responsive navy/teal cards, optional card focus, animated packet paths, keyboard controls, motion pause, and reduced-motion support.
 
-- **NVD CVE API 2.0** — API endpoint: `https://services.nvd.nist.gov/rest/json/cves/2.0`. The application sends the normalized Operator-provided `cveId`, authenticates with the `NVD_API_KEY` header, and extracts the CVE Identifier, English description, publication date, best available CVSS metric, and NVD record URL.
-- **CISA Known Exploited Vulnerabilities catalog** — webpage: `https://www.cisa.gov/known-exploited-vulnerabilities-catalog`. The application retrieves the public HTML catalog with the normalized CVE Identifier as `search_api_fulltext`, parses the expected table, and extracts exact-match vendor/project, product, vulnerability name, dates, required action, and source URL.
+## Search and Retrieval Features
 
-NVD supplies the technical vulnerability record. CISA supplies an independent exploitation and remediation signal. Together they support one review question: what current vulnerability evidence should an Operator consider before an infrastructure change proceeds?
+Open `/investigations/search`, enter a keyword or phrase, and press **Search evidence**. The form uses GET; the original query stays in the URL and input. **Clear search and filters** starts a new search. Before a keyword is entered, the screen explains how to search while showing the reviewed library. Submitting only whitespace displays an empty-query message and safely continues library browsing.
 
-## Application Workflow
+Example: `/investigations/search?q=network&source=AWS&sort=relevance&page=1`.
 
-1. The Operator opens **External Intelligence Review** and selects a locally stored IT Change.
-2. The Operator can search by vendor, product, and optional version. NVD returns possible CVE matches and the interface explains why each result appeared.
-3. The Operator chooses **Review evidence** for one candidate, or uses the secondary exact-CVE lookup when a CVE is already known.
-4. `NvdService` sends the authenticated JSON request to NVD, checks the status code, and normalizes only fields relevant to the review.
-5. `CisaKevService` retrieves the CISA webpage only for the selected CVE, cleans table text, matches the exact identifier, and normalizes the useful catalog fields. A short process-local cache reduces repeated catalog requests.
-6. The selected local IT Change, NVD evidence, and optional CISA evidence are integrated into one page.
-7. Guided questions separate source facts from Operator interpretation: verify applicability, consider the severity or known-exploitation signal, and coordinate mitigation and rollback review.
-8. The page shows source attribution, retrieval timestamps, technical details, and explicit limits. External evidence does not change the IT Change's Risk Level, Review Status, Approval Records, or Audit Trail.
+Optional filters are source organization, evidence purpose, incident type, and affected technology. Filters combine with AND and can be changed or cleared in the form. Sorting offers relevance, newest, oldest, and alphabetical title. Each result includes its record type, title, source when applicable, impact or description, match reason, and detail link. The interface reports the result count, current page, and displayed range.
 
-### Guided BIND Remediation Lab
+## Search Workflow
 
-The `/bind-remediation` route adds a stateful, local-only learning workflow. An Operator starts a deterministic BIND lab scenario, inspects configuration and runtime evidence, identifies unrestricted recursion, explains its consequence, and manually writes an Ansible inventory, Remediation Plan, and Rollback Plan. The workflow then requires impact review and explicit local-lab approval before it exposes a registered apply command.
+```text
+GET query and filters
+  → preserve original query for display
+  → normalize whitespace and case; split into terms
+  → validate query, filters, sort, and page
+  → retrieve accepted MySQL records with parameterized SQLAlchemy predicates
+  → combine keyword and metadata filters
+  → rank or sort in SQL
+  → COUNT + LIMIT 10 + OFFSET
+  → load only the selected page's records
+  → display results, range, and Previous/Next navigation
+  → persist best-effort Search Telemetry
+```
 
-After apply, the Operator runs separate normal-resolution and recursion checks, compares expected with observed evidence, and records a pass/fail conclusion. Failed verification requires the registered rollback command and a restored-state verification before the review can close. Inspection, Ansible execution, and DNS verification are replaceable adapters; the current adapters simulate bounded local actions and never invoke arbitrary shell commands or production systems.
+Database querying selects records that satisfy conditions. Information retrieval adds an interpretation of usefulness: searchable field choices, query normalization, relevance signals, match explanations, and precision/recall evaluation. This application implements a small retrieval system on top of relational queries; it does not claim semantic understanding.
 
-## A3 Persistence and Architecture
+## Searchable Information and Design Decisions
 
-The application uses Flask routes as the presentation/application boundary,
-SQLAlchemy models as the persistence boundary, and replaceable service adapters
-for BIND inspection, Ansible execution, DNS verification, NVD acquisition, and
-CISA KEV acquisition. The Operator is the single human identity; there is no
-authentication or multi-user authorization layer in this educational release.
+| Model | Searchable fields | Filters and metadata | Reason for the choices |
+| --- | --- | --- | --- |
+| IncidentCase | title, searchable_text, technology, incident_type | source_organization, source_type, incident_type, technology; accepted review status is mandatory | Title describes the event; searchable text captures its operational lesson; technology/type connect the lesson to proposed work. |
+| ChangeRiskReview | title, description | Existing Saved Reviews also filter stage, outcome, evidence source/type, and CVE; timestamps and affected-system context remain metadata | Titles and descriptions express the Operator's proposed work. Including notes or audit messages would add incidental matches. |
+| EvidenceArtifact | Available through the A3 Saved Reviews retrieval surface | Source, CVE, retrieved_at, and owning review | Retained vulnerability evidence stays attached to its review; A4 mixed search does not present it as an independent incident. |
 
-The database stores durable review metadata and workflow state. Temporary
-request/session data includes CSRF tokens, the current browser session, and the
-latest External Intelligence candidate preview. A preview is not an Evidence
-Artifact until the Operator explicitly selects it. Source retrieval timestamps,
-source URLs, query context, and bounded normalized source data are retained with
-selected Evidence Artifacts.
+A4 search includes saved Change-Risk Reviews for a nonempty query when no incident-only filter is active. Source, evidence-purpose, incident-type, or technology filters scope results to reviewed source records because saved reviews do not share those source fields. The interface and record-type labels make this boundary explicit.
 
-The schema and flow diagrams are maintained in
-[`docs/a3/er-diagram.md`](docs/a3/er-diagram.md) and
-[`docs/a3/application-flow.md`](docs/a3/application-flow.md).
+Five curated source records are included: three Incident Cases (AWS EBS 2011, AWS S3 2017, Cloudflare 2022) and two Industry Guidance records (IBM and Splunk). The model also supports Research; the initial catalog contains no Research record. Publication date, original URL, snapshot date, review status, and source attribution are metadata rather than extra keyword fields.
 
-### Schema relationships
+## Query Processing and Manning
 
-- `ControlledScenario` registers the allowed local-lab scenario.
-- `ChangeRiskReview` belongs to one scenario and stores title, description,
-  Operator notes, workflow stage/outcome, workflow-state JSON, and affected
-  system context.
-- `IntelligenceDiscovery` is one review-scoped, replaceable candidate preview.
-- `EvidenceArtifact` stores selected NVD evidence and optional CISA KEV
-  enrichment; `(review_id, source, external_identifier)` is unique.
-- `AuditEvent` records creation, workflow transitions, acquisition outcomes,
-  evidence retention, edits, and recovery events.
+`normalize_query` removes surrounding and repeated whitespace with `split`/`join`, then applies `casefold`. The original input is retained separately for display and telemetry. Normalized queries are limited to 200 characters. Terms are split on whitespace; every term must match at least one searchable field. A phrase is therefore interpreted as an AND of terms, not a quoted adjacency expression.
 
-Deleting one review cascades only its review-owned preview, Evidence Artifacts,
-and Audit Events. The application never performs a table-wide delete.
+This relates to Manning, Raghavan, and Schütze's distinction between **tokenization** (dividing text into useful units) and **normalization** (making superficial variants comparable). This implementation uses simple whitespace tokens, case-insensitive matching, and whitespace normalization. It does not implement a linguistic tokenizer, stemming, punctuation removal, synonym expansion, or an inverted index. SQL column matching uses case-insensitive `ILIKE` semantics; MySQL implements this through SQLAlchemy's lowered `LIKE` expressions. Unicode case-folding and database collation are not a complete language-normalization system.
 
-### Application information flow
+References: Manning, Raghavan, and Schütze, *Introduction to Information Retrieval*, Chapter 2, [Tokenization](https://nlp.stanford.edu/IR-book/html/htmledition/tokenization-1.html) and [Normalization](https://nlp.stanford.edu/IR-book/html/htmledition/normalization-equivalence-classing-of-terms-1.html).
 
-The Operator submits review metadata to Flask, which validates it against the
-registered scenario and persists it. Guided workflow actions update the review's
-state JSON and append an Audit Trail event. The External Intelligence boundary
-normalizes NVD/CISA responses, then stores only explicitly selected evidence.
-The Saved Reviews page reads the database and applies stage, outcome, source,
-evidence-type, CVE, and text filters before linking back to the owning review.
+## Retrieval Strategy, Boolean Filtering, and Ranking
 
-## Information Model
+All queries use SQLAlchemy expressions and bound parameters. SQL wildcard characters `%`, `_`, and backslash in user input are escaped so they are searched literally. No raw user input is inserted into manually constructed SQL. For each term, searchable fields combine with OR; terms and selected filters combine with AND. Pending or rejected source records are excluded.
 
-### Locally stored IT Change
+Relevance is computed with SQL CASE expressions before pagination:
 
-The six fictional records in `data/it_changes.json` provide the review context: `title`, `change_type`, `risk_level`, `affected_system`, `scheduled_window`, `summary`, `risk_signals`, `mitigation`, `rollback_plan`, `change_owner`, `change_ticket`, `review_status`, `approval_records`, and `audit_trail`.
-
-### Request-time External Intelligence
-
-- **NVD evidence** (`NvdEvidence` in `services/nvd_service.py`): `cve_id`, English `description`, `published`, best available `cvss_version`, `cvss_score`, `cvss_severity`, NVD `source_url`, and `retrieved_at`. These fields come from the NVD JSON response.
-- **CISA evidence** (`CisaKevEvidence` in `services/cisa_kev_service.py`): `cve_id`, `vendor_project`, `product`, `vulnerability_name`, `date_added`, `due_date`, `required_action`, catalog `source_url`, and `retrieved_at`. These fields come from the CISA HTML table.
-
-The A2 `/intelligence` page does not persist either evidence record. Saved BIND reviews support explicit retention as described below. The application does not infer local exposure from a CVE match.
-
-### Saved BIND review discovery (#20)
-
-Run `flask --app app init-db` to add the discovery and Evidence Artifact tables without removing existing reviews. Open a saved review, start the controlled lab, and inspect it. **Find related vulnerabilities** derives ISC, BIND, and the simulated version from that retained inspection; no CVE Identifier is required.
-
-The search uses NVD's `cpeName` and `isVulnerable` applicability query for the exact version. An empty exact search broadens to the ISC BIND `virtualMatchString`, with version applicability explicitly unconfirmed. Each preview contains at most ten candidates and is not an exhaustive assessment. See the [NVD API documentation](https://nvd.nist.gov/developers/vulnerabilities).
-
-Select candidates and choose **Save selected Evidence Artifacts** to retain bounded normalized source data, query context, match scope, external identifier, source URL, and creation/retrieval timestamps. Saving the same NVD/CVE pair in that review refreshes acquired data while preserving title, description, Operator notes, and original creation time. NVD retrieval time belongs to the preview acquisition, not the later save operation. Retry discovery and select again to acquire a newer NVD snapshot.
-
-CISA KEV is queried only for selected CVEs. An exact match enriches the NVD artifact; an empty or unavailable catalog response never establishes safety. Saving the selection again retries CISA (successful catalog lookups retain the existing 15-minute cache). Stored evidence is labeled **not current**. Failed, empty, broadened, and retry acquisitions are recorded as Audit Events, and the deterministic configuration/DNS review remains available without External Intelligence. Candidate previews are separate from retained Evidence Artifacts and stale previews cannot be saved after a new search or inspection reset.
-
-## Environment Variables
-
-| Variable | Required | Purpose |
+| Signal | Source record contribution | Saved review contribution |
 | --- | --- | --- |
-| `DATABASE_URL` | Yes for development/production/A3 smoke check | MySQL connection URI using `mysql://` or `mysql+pymysql://`. This submission uses Aiven MySQL; never commit credentials. |
-| `NVD_API_KEY` | Yes for a successful NVD lookup | Authenticates requests to NVD. Never commit a real value. |
-| `NVD_API_URL` | No | Overrides the NVD endpoint for testing; defaults to the documented NVD API 2.0 endpoint. |
-| `CISA_KEV_URL` | No | Overrides the CISA catalog URL for testing; defaults to the public catalog webpage. |
-| `SECRET_KEY` | No for the demonstration | Flask secret configuration; the development default must be replaced for a deployed service. |
-| `PROTOTYPE_MODE` | No | Set to `1` only to expose the throwaway visual prototype route. |
-| `BIND_ADAPTER_MODE` | No | `deterministic` (default) keeps application tests offline; set to `local-docker` to register the checked-in Docker BIND lab. |
+| Exact normalized title | +1000, plus other matching field signals | 1000 total |
+| Title term match | +100 per matching term | +100 if any title term matches |
+| Technology term match | +40 per term | Not applicable |
+| Incident-type term match | +30 per term | Not applicable |
+| Evidence text / description | +10 per evidence-text term | +10 per occurrence, capped at three occurrences per term |
 
-`API_KEY` and `AI_SERVICE_API_KEY` remain legacy configuration names and are not used by the A3 workflow. Copy `.env.example` to `.env`, add the NVD key, and keep `.env` uncommitted. The current app also accepts equivalent exported shell variables.
+These signals favor explicit event/change names and affected technology over incidental background text. They are review aids, not Risk Levels. Title and stable record identifiers break ties. Alternate ordering uses publication date for source records and update time for saved reviews. Unknown publication dates sort before known dates in oldest-first order.
+
+Filtered source and review projections are combined with SQL `UNION ALL`. The database counts candidates, orders by score/date/title, and applies `LIMIT` and `OFFSET`. Only up to ten selected records are then hydrated. Ten results balance visible context and manageable page length. Previous/Next and a bounded numbered page window preserve every query, filter, and sort parameter. Tests verify that full model rows are loaded only for selected IDs, rather than retrieving all matches and slicing them in Python.
+
+## Search Telemetry
+
+The MySQL `search_telemetry` table stores original query, normalized query, UTC timestamp, total matching result count, filters, sort, page, and a no-result flag. Optional fields support selected case, selected rank, and event type. Investigation activities can identify a case; accurate query-to-click rank attribution is deferred, so activity events leave rank empty. Result count describes all matches before pagination, not just the current page.
+
+Telemetry can identify common queries, zero-result searches, filter refinements, and ranking weaknesses. It can guide synonym suggestions, source coverage, or later recommendations. Search Telemetry intentionally records no identity, IP address, credentials, or contact information. Queries should contain infrastructure keywords, not secrets. A failed telemetry commit is rolled back and reported without discarding the result page.
+
+For submission evidence, `scripts/a4_demo_server.py` exposes a local-only demonstration page for a fixed allowlist of rubric queries. That route reads persisted MySQL rows and is absent from the normal application. The screenshot below shows actual stored search events rather than fabricated history.
+
+## Database Schema
+
+The existing A3 tables remain in MySQL. A4 adds source records, revisions, investigations, briefs, and telemetry. All tables use SQLAlchemy models; the six original IT Changes remain demonstration JSON context, separate from database-backed saved reviews.
+
+| Table | Primary key | Important attributes | Relationships / purpose |
+| --- | --- | --- | --- |
+| controlled_scenarios | id, integer | key, title, affected-system context | Registers bounded scenarios; one scenario has many reviews. |
+| change_risk_reviews | id, UUID string | title, description, notes, workflow_stage/state, outcome, timestamps | scenario_id references controlled_scenarios; parent of retained evidence, preview, and Audit Trail. |
+| intelligence_discoveries | review_id | token, query_context, candidates, created_at | review_id references one saved review; latest bounded preview. |
+| evidence_artifacts | id, integer | title, description, source, CVE, URL, timestamps, source_data | review_id references saved review; source and identifier unique within review. |
+| audit_events | id, integer | event_type, message, created_at | review_id references saved review. |
+| incident_cases | id, integer | title, source, type, technology, searchable_text, review status, publication/snapshot metadata | Parent of source revisions, investigation runs, briefs, and optional telemetry selection. |
+| evidence_revisions | id, integer | payload JSON, review_status, created_at | incident_case_id references source record; preserves prior source payloads. |
+| investigation_runs | id, UUID string | browser_id, state JSON, started_at, updated_at | incident_case_id references source record; retains progress and exact evidence copies. |
+| investigation_briefs | id, integer | finding, uncertainty, control, next checks, source snapshot, change_ticket | incident_case_id references source record; change_ticket associates original JSON change context. |
+| search_telemetry | id, integer | original/normalized query, created_at, filters, sort, page, result_count, no_results | selected_case_id optionally references incident_cases; selected_rank optional. |
+
+Expanded relationships are documented in [data-model.md](docs/a4/data-model.md). Deleting a saved review cascades only its owned preview, Evidence Artifacts, and Audit Events. Source review revisions preserve accepted evidence while a replacement awaits review.
 
 ## Installation Instructions
 
-The application supports Python 3.10 or newer.
+Use Python 3.10 or newer and an available MySQL database. SQLite is restricted to the automated testing profile; it is not the A4 submission database.
 
 ```bash
+git clone https://github.com/light-piece/isaaclares-it401-final-project-example.git
+cd isaaclares-it401-final-project-example
+git switch isaaclares-it401-a4
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
 ```
 
-For A3 development, configure an approved MySQL URI in the environment. Do not
-place credentials in source code, screenshots, tests, logs, or commits. The
-application rejects SQLite and incomplete MySQL URLs outside testing:
+Configure `.env` with your own MySQL URI and credentials. The URI format is illustrative; real values are never included in the report. For an SSL-enabled provider such as Aiven, keep its CA certificate in ignored `instance/ca.pem` and add `ssl_ca=/absolute/path/to/instance/ca.pem` to the URI's query string.
 
 ```bash
-export DATABASE_URL='mysql+pymysql://operator:password@mysql.example:3306/infrarisk'
-export NVD_API_KEY='your-nvd-key'
 flask --app app init-db
-flask --app app seed-bind-scenario   # optional demo scenario
+flask --app app seed-bind-scenario
+python scripts/a4_verify.py
+FLASK_ENV=production flask --app app run --host 127.0.0.1 --port 5000
 ```
 
-The URI above is illustrative only. This submission was verified with an
-instructor-approved Aiven MySQL service. For Aiven, download its CA certificate
-to the ignored `instance/ca.pem` file and append
-`?ssl_ca=/absolute/path/to/instance/ca.pem` to the URI. `seed-bind-scenario` is
-idempotent and does not replace conflicting scenario data. Then start Flask:
+Open `http://127.0.0.1:5000/investigations/search`. `init-db` performs the repository's additive schema initialization: it creates missing A4 tables without deleting A3 records and handles the existing notes-column upgrade. No separate Alembic migration system is installed. The verification script adds twelve clearly labeled fictional lab reviews idempotently and seeds five reviewed source records. Existing user reviews are preserved. The fixed counts in the evaluation describe that submission corpus; adding other records can change results.
+
+## Environment Variables
+
+| Variable | Required / purpose |
+| --- | --- |
+| DATABASE_URL | Required outside testing. MySQL URI using mysql:// or mysql+pymysql:// with host, database, username, password, and optional TLS settings. |
+| SECRET_KEY | Configure a private random value for a deployed application; signs browser sessions. |
+| NVD_API_KEY | Required for successful NVD acquisition. Stored search and rubric verification do not call NVD. |
+| NVD_API_URL | Optional test endpoint override; defaults to the NVD CVE API. |
+| CISA_KEV_URL | Optional test override; defaults to the CISA KEV catalog webpage. |
+| BIND_ADAPTER_MODE | deterministic by default; local-docker selects the registered Docker lab. |
+| FLASK_ENV | production or development requires MySQL; testing is for offline automated checks. |
+| PROTOTYPE_MODE | Optional; enables throwaway visual prototypes only when set to 1. |
+
+The application loads `.env` through python-dotenv. `.env`, `instance/`, local databases, and virtual environments are ignored. API_KEY and AI_SERVICE_API_KEY are legacy placeholders and are not needed for A4 search.
+
+## Reliability and Error Handling
+
+| Condition | Visible behavior / transaction handling |
+| --- | --- |
+| Before search / empty query | Explains keyword search; safely browses the reviewed library with an explicit empty-query message when submitted. |
+| Invalid filter or sort | HTTP 400 with a useful message and the search form preserved. |
+| Invalid, negative, or nonexistent page | HTTP 400 with a page hint; retains the entered query. |
+| Query or technology filter over 200 characters | HTTP 400 with the length limit. |
+| No matching records | HTTP 200 with zero results, broader-query/filter guidance, and clear-search action. |
+| Database connection/query failure | Rolls back and returns HTTP 503 with a helpful storage/search message; no traceback in the response. |
+| Telemetry failure | Rolls back the failed write; results remain visible with a non-blocking notice. |
+| Missing source fields / failed acquisition | Import boundary validates required fields; incomplete or unavailable material does not become accepted evidence. |
+| Failed investigation write | Rollback preserves earlier saved progress; completed briefs retain their evidence copies. |
+
+NVD/CISA rate limits, network errors, malformed responses, missing keys, and partial source availability keep understandable A3 error states. A missing CISA result never means a proposed change is safe.
+
+## Search Evaluation
+
+The evaluation ran against the configured **MySQL** database on 2026-10-27 UTC. The judged corpus contains five curated source records and twelve fictional saved lab reviews. Expected relevant records were specified from the Operator's information need before retrieving results. This is a small controlled evaluation, not a claim of broad incident coverage. [Raw measurements](docs/a4/verification.json) and [evaluation details](docs/a4/retrieval-evaluation.md) preserve the returned records.
+
+| Query / intent | Expected useful records | Actual results and ranking | Precision / recall | False positives or misses |
+| --- | --- | --- | --- | --- |
+| network traffic — EBS traffic-shift incident | AWS EBS 2011 case | One result; expected case first | 1/1 useful; 1/1 expected found | None |
+| DNS cutover — student-portal proposed work | DNS Cutover for Student Portal | One saved review, first | 1/1; 1/1 | None |
+| BGP — routing-policy incident | Cloudflare 2022 case | One result; expected case first | 1/1; 1/1 | None |
+| shared responsibilities — cloud duties | IBM shared-responsibility guidance | One result; expected guidance first | 1/1; 1/1 | None |
+| rollback — routing-policy recovery intent | Cloudflare 2022 case | Four results: BIND review, AWS EBS case, Cloudflare case, DNS cutover review; useful case third | 1/4 useful (25%); 1/1 expected found | Three off-intent matches; no expected record missed |
+| quantum storage — absent subject | No record expected | Zero results; useful no-results guidance | Precision/recall not applicable to empty expected and returned sets | None |
+| rollback + source Cloudflare — refinement | Cloudflare 2022 case | One result; expected case first | 1/1; 1/1 | None |
+
+Precision asks how many returned results are useful for the stated intent; recall asks how many expected useful records were found. The broad rollback query demonstrates that matching a term is insufficient to infer intent. The existing source filter improves this query from 25% to 100% precision in the judged corpus. A future improvement is to suggest source/technology refinements after broad searches, then evaluate their effect with a larger, independently judged dataset. Synonyms and stemming could improve recall for wording variants, but are not implemented.
+
+## Verification
+
+Run automated regression tests and the real MySQL checks separately:
 
 ```bash
-export NVD_API_KEY="your-real-key"
-python app.py
+python -m pytest -q
+python scripts/a3_mysql_smoke.py
+python scripts/a4_verify.py
 ```
 
-Open [http://127.0.0.1:5000](http://127.0.0.1:5000). Run the automated checks with:
+The automated suite uses SQLite and mocked external services for deterministic regression coverage. The A3 smoke check exercises create/read/update/delete across separate application instances against the configured MySQL database and removes only its own disposable review. The A4 verifier exercises seven judged queries, stored telemetry, invalid/empty searches, literal wildcards, and database pagination against MySQL. Its labeled educational fixture records remain available for demonstration.
 
-```bash
-python3 -m pytest -q
-```
-
-The tests mock external responses and therefore do not require a network connection or real credential.
-
-To run the real local BIND lab, install Docker Desktop, select the registered
-adapter, and start the application. The first start builds the two local
-containers under `lab/bind/`; it does not contact production infrastructure:
-
-```bash
-export BIND_ADAPTER_MODE=local-docker
-python app.py
-```
-
-The deterministic adapter remains the default for application-level tests and
-offline demonstrations. Both modes use the same workflow gates, registered
-commands, Evidence Artifacts, outcomes, persistence, and Audit Trail.
-
-Run the non-destructive MySQL CRUD smoke check after configuring `DATABASE_URL`:
-
-```bash
-.venv/bin/python scripts/a3_mysql_smoke.py
-```
-
-It initializes the schema, creates one uniquely identified disposable review,
-reads and updates it through separate application instances, verifies the update,
-and deletes only that record. It never drops tables or truncates data.
-
-## Current Features
-
-- Assignment 1 Change Review Board with local fictional IT Changes, Risk Level filters, review metadata, mitigations, and rollback plans.
-- User-controlled External Intelligence discovery by local Change Ticket, vendor, product, and optional version.
-- NVD keyword search cards with relevance context, “Why this appeared” explanations, and explicit Review Evidence actions.
-- Secondary exact-CVE lookup for vendor advisories or known vulnerability identifiers.
-- Authenticated NVD JSON API integration with finite timeouts and normalized evidence.
-- CISA KEV public webpage scraping with table-header validation, whitespace cleaning, exact CVE matching, normalized evidence, and process-local caching.
-- One combined review page containing local change context, NVD evidence, CISA evidence, source attribution, retrieval timestamps, and guided interpretation.
-- Explicit distinction between source facts and Operator judgment; External Intelligence never changes a manually assigned Risk Level.
-- Friendly handling for invalid input, unknown Change Tickets, missing credentials, API errors, rate limiting, network failures, empty NVD results, malformed JSON, changed CISA HTML, and partial results.
-- Guided local BIND remediation from evidence inspection through a manual Ansible Remediation Plan, impact review, bounded approval, apply, DNS verification, explicit conclusion, rollback, restored-state verification, and Audit Trail.
-- Application-level workflow seam with replaceable deterministic inspection, Ansible, and DNS verification adapters.
-- MySQL persistence (verified with the approved Aiven fallback) for saved Change-Risk Reviews, controlled scenarios,
-  workflow state, retained Evidence Artifacts, and Audit Trail events.
-- Saved review CRUD with validation, database failure recovery messaging,
-  review/evidence retrieval filters, text search, and clear empty-result behavior.
-
-## Error Handling
-
-The application presents an understandable state instead of exposing a traceback:
-
-- Invalid CVE input is rejected before an outbound request with a format hint.
-- Invalid discovery input, empty NVD discovery results, and discovery source failures return guided messages without hiding the manual CVE path.
-- An unknown Change Ticket returns a not-found page explaining that the Operator must choose a locally stored IT Change.
-- A missing `NVD_API_KEY` returns a configuration message and HTTP 503.
-- NVD HTTP 429 returns a retry-later message; other unsuccessful responses, network failures, malformed JSON, or missing response fields return a source-unavailable message.
-- An empty NVD result returns a no-record message.
-- CISA non-2xx responses, network failures, malformed rows, missing expected table headers, and changed HTML return an unavailable state rather than a false “not listed” claim.
-- If NVD succeeds but CISA is unavailable, the page preserves the NVD evidence and clearly says that CISA listing status cannot be determined.
-- If CISA succeeds without an exact match, the page says “not listed” only for the queried catalog snapshot and warns that this is not proof of safety or non-exposure.
-
-## Ethical Considerations
-
-The interface attributes NVD and CISA and links back to both source records. NVD requests use the documented API endpoint, an API key, a descriptive User-Agent, and a finite timeout. Operators should respect NVD terms, rate limits, and retry guidance; the application does not poll continuously. CISA requests are limited to the public catalog, use a descriptive User-Agent, and are cached for 15 minutes per catalog URL and CVE in the running process to reduce repeated retrieval.
-
-The scraper extracts only the public table fields needed for a change-risk review and does not collect personal information. The project should continue to follow the source site's `robots.txt`, terms of use, licensing, and reasonable request-frequency constraints if the source changes. Source attribution does not transfer ownership of source data to this project, and External Intelligence is evidence for human review rather than a claim that a system is compromised or vulnerable.
-
-## Design Decisions and Known Limitations
-
-- On the A2 page, NVD and CISA evidence are request-time context. Saved BIND reviews can explicitly retain timestamped External Intelligence Snapshots.
-- The 15-minute CISA cache is process-local: it disappears on restart and is not shared between workers.
-- External-source schemas, availability, rate limits, and HTML layout can change; the application cannot guarantee freshness or uninterrupted retrieval.
-- A CVE match does not establish that the selected Affected System uses the affected product or version.
-- NVD's CVSS signal and CISA's Known Exploited Vulnerability status do not automatically raise the local Risk Level or determine approval.
-- The six IT Changes and their metadata are demonstration data, and the application is not a production change-management or approval system.
-- The BIND inspection, Ansible execution, and DNS verification adapters are
-  deterministic simulations; Docker, live Ansible execution, and production
-  infrastructure are intentionally deferred.
-- There is one implicit Operator identity and no authentication, tenancy, or
-  role-based access control.
-- Evidence retrieval is bounded field/filter search, not A4 semantic ranking or
-  a claim of exhaustive vulnerability assessment.
+The captured evidence reports actual MySQL reads; it is separate from offline unit tests. Browser checks cover desktop and mobile overflow, focus controls, and reduced motion. To reproduce captures, run `python scripts/a4_demo_server.py`, launch local headless Chrome with debugging port 9237, then run `node scripts/a4_capture.mjs`. The documentation server binds only to localhost and adds the fixed-query telemetry evidence page.
 
 ## Screenshots
 
-The screenshots are checked-in browser captures from the application. The external-review capture was produced with deterministic local source fixtures, so it contains no credential and does not depend on a live source during documentation review.
+All following captures come from the configured MySQL-backed application. The pagination records are labeled fictional demonstration reviews. Source dates and attribution remain visible in their evidence-detail screens.
 
-### Homepage
+### Dedicated search form
 
-![InfraRisk Analyzer homepage](docs/screenshots/home-a2-final.png)
+![GET search form with keyword, common filters, and additional filters](docs/screenshots/a4-final-search-form.png)
 
-### Combined guided review, NVD evidence, and scraped CISA evidence
+### Keyword results
 
-![External Intelligence Review with guided interpretation, NVD API evidence, and CISA KEV scraped evidence](docs/screenshots/external-intelligence-discovery-final.png)
+![Network results identify record type, source, match reason, and evidence link](docs/screenshots/a4-final-results.png)
 
-The combined capture is labeled in-page: the “Guided interpretation” panel demonstrates the integrated review, “NVD API evidence” demonstrates the JSON source, and “CISA KEV catalog evidence” demonstrates the scraped webpage source.
+### Combined Boolean filters
 
-### Change Review Board
+![Keyword plus AWS, Incident Evidence, Network, and storage filters](docs/screenshots/a4-final-filtered.png)
 
-![Filtered Change Review Board](docs/screenshots/explore-a2-final.png)
+### Relevance ranking
 
-### A3 saved review, retained evidence, and validation
+![Rollback query showing title matches before source-text matches](docs/screenshots/a4-final-ranked.png)
 
-![Saved review retrieval controls](docs/screenshots/a3-saved-reviews.png)
+### Alphabetical sorting
 
-![Saved review detail with retained Evidence Artifact](docs/screenshots/a3-review-detail.png)
+![DNS results sorted alphabetically by title](docs/screenshots/a4-final-sorted.png)
 
-![Invalid saved review filter response](docs/screenshots/a3-validation.png)
+### Preserved pagination
 
-The A3 submission source is [`docs/submission/a3-submission.html`](docs/submission/a3-submission.html),
-with the rendered PDF at [`docs/submission/InfraRisk-Analyzer-A3.pdf`](docs/submission/InfraRisk-Analyzer-A3.pdf).
-It documents the MySQL smoke-check procedure, persistence model, CRUD behavior,
-retained evidence, validation behavior, and current limitations. Browser captures
-are safe local demonstrations; the smoke-check output is the authoritative
-evidence for the configured MySQL run.
+![Page two of DNS results with Previous link, page count, range, and preserved sort](docs/screenshots/a4-final-pagination.png)
 
-### Facilitator BIND workflow reference
+### No-results feedback
 
-[`docs/a3/bind-scenario-facilitator-key.md`](docs/a3/bind-scenario-facilitator-key.md)
-contains copy/paste-ready, known-valid workflow inputs and expected DNS
-interpretations. It is a grading/reference aid; the workflow validates required
-concepts rather than requiring students to use the exact wording in the guide.
+![Quantum storage query with zero results and recovery guidance](docs/screenshots/a4-final-no-results.png)
 
-## A4 retrieval and investigation
+### Persisted MySQL telemetry
 
-A4 opens a reviewed library with source material from AWS, Cloudflare, IBM,
-and Splunk. It searches stored Incident Cases, Industry Guidance, Research,
-and—when no source-only
-filter is selected—stored Change-Risk Reviews. Search supports keyword queries,
-source organization, source type, incident type, technology, relevance/newest/
-oldest/title sorting, ten-record pagination, and clear no-results guidance.
-Searches do not call external websites. Relevance is a transparent rule-based
-score: exact and partial title matches lead, followed by bounded technology,
-incident-type, and evidence-text matches. Change-Risk Review description matches
-receive a bounded repeated-term boost to make ties deterministic. Each result
-shows why it matched, and each search writes best-effort Search Telemetry.
+![Search Telemetry rows read from MySQL with query, timestamp, count, sort, page, and no-result status](docs/screenshots/a4-final-telemetry.png)
 
-The source-backed workflow offers three distinct Incident Cases: the April 2011
-AWS EBS disruption, February 2017 AWS S3 disruption, and June 2022 Cloudflare
-outage. IBM shared-responsibility documentation and Splunk post-incident review
-documentation supply supporting Industry Guidance. Evidence details distinguish
-source facts, publication date, local snapshot storage time, curated verification
-date, document format, and Pawcket's interpretation. These summaries are curated
-adaptations, not live page fetches or full source copies.
+### Invalid-page feedback
 
-The workflow reveals
-one investigation step at a time, lets Pawcket explain the technical evidence,
-blocks weak Evidence Leads from becoming Risk Findings, and produces an
-Investigation Brief with source, uncertainty, missing control, and next checks.
-It never treats a public incident as proof of local exposure or as production
-approval authority.
+![Invalid page number preserves the keyword and displays a useful error](docs/screenshots/a4-final-invalid.png)
 
-Operators can attach guidance and return to multiple investigations through
-**Investigation history**. Progress and exact evidence copies are stored in the
-database; a signed browser cookie identifies that browser's history. Clearing
-the cookie loses access to its history. The cookie uses Flask's default 31-day
-permanent-session lifetime; no account or cross-device identity is provided.
-Completed briefs retain their original evidence even after a source update.
+### Mobile search results
 
-**Source review queue** stages replacements without changing accepted evidence.
-Review the full summary and attribution before accepting or rejecting a specific
-revision. Pending or rejected material cannot start a normal investigation.
-The initial checked-in catalog has been verified for educational use; browsing
-publishes missing catalog entries without overriding existing review decisions.
-The featured case's former mixed S3/EBS attribution is corrected in the library;
-previously saved briefs keep their recorded attribution.
+![390-pixel mobile search results without horizontal page overflow](docs/screenshots/a4-final-mobile.png)
 
-For an existing database, run `flask --app app init-db` before starting this
-version to add the evidence-revision and investigation-run tables. Existing
-source and brief tables are preserved. The testing profile initializes these
-tables automatically; use a file-backed SQLite override for a demonstration
-that survives server restarts.
+## External Information and Source Provenance
 
-The data model and five-query evaluation are documented in
-[`docs/a4/data-model.md`](docs/a4/data-model.md) and
-[`docs/a4/retrieval-evaluation.md`](docs/a4/retrieval-evaluation.md).
+NVD acquisition uses the [NVD CVE API](https://nvd.nist.gov/developers/vulnerabilities); CISA enrichment parses the public [KEV catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog). Operators explicitly retain selected A3 Evidence Artifacts in MySQL. Those acquisition flows remain available; A4 search reads stored data and does not invoke them for every query.
 
-### A4 evidence
+Curated educational snapshots are adapted from the [AWS EBS report](https://aws.amazon.com/message/65648/), [AWS S3 report](https://aws.amazon.com/message/41926/), [Cloudflare postmortem](https://blog.cloudflare.com/cloudflare-outage-on-june-21-2022/), [IBM responsibility documentation](https://cloud.ibm.com/docs/overview?topic=overview-shared-responsibilities), and [Splunk post-incident review documentation](https://help.splunk.com/en/splunk-cloud-platform/alert-and-respond/splunk-on-call/reports/about-the-splunk-on-call-post-incident-review). They are attributed summaries, not live source copies. Industry Guidance is labeled separately from Incident Cases. Source updates are reviewed separately; previous accepted revisions and completed briefs remain explainable.
 
-![Reviewed evidence library across four organizations](docs/screenshots/a4-evidence-library-desktop.png)
-
-![A4 no-results and filter state](docs/screenshots/a4-no-results.png)
-
-![A4 preserved pagination state](docs/screenshots/a4-pagination.png)
-
-![A4 mission-control investigation briefing](docs/screenshots/a4-investigation-brief.png)
-
-The captures are local deterministic demonstrations. They contain no
-credentials and do not claim live production authority. Automated regression
-coverage is in `tests/test_incident_investigations.py`; run it with
-`.venv/bin/pytest -q tests/test_incident_investigations.py`.
-
-## Future work
-
-A4 can add authenticated multi-Operator identity, role-aware review
-permissions, real Docker/Ansible adapters, additional infrastructure types,
-and semantic retrieval over retained evidence. Those capabilities are not
-represented as completed features.
-
-## Project Structure
+## Application Organization and Project Structure
 
 ```text
-app.py                       Flask application factory and entry point
-config.py                    Environment-aware configuration
-data/it_changes.json         Six fictional IT Change records
-models/__init__.py           IT Change and Approval Record models
-routes/main.py               Home, Change Review Board, and intelligence routes
-services/nvd_service.py      NVD JSON acquisition and normalization
-services/cisa_kev_service.py CISA HTML acquisition, parsing, normalization, cache
-services/bind_remediation_workflow.py Stateful BIND workflow and deterministic adapters
-scripts/a3_mysql_smoke.py    Non-destructive MySQL CRUD smoke check
-scripts/a3_demo_server.py    Deterministic browser-demo fixture for screenshots
-docs/a4/data-model.md        A4 Incident Case, Change Review, and telemetry model
-docs/a4/retrieval-evaluation.md Five-query precision/recall and ranking evaluation
-templates/                   Shared, board, and External Intelligence views
-static/style.css             Responsive presentation
-tests/                       Route and service tests with mocked sources
-docs/screenshots/            Browser-verification captures
-docs/a3/                     A3 ER and application-flow diagrams
-docs/submission/             A1, A2, and A3 submission artifacts
+app.py                         Flask factory; MySQL configuration
+config.py                      Environment profiles; SQLite restricted to testing
+extensions.py                  Shared Flask-SQLAlchemy extension
+models/__init__.py             Persisted review, source, investigation, telemetry models
+routes/main.py                 Existing home, CRUD, BIND, external-review routes
+routes/incident_evidence.py    Search request validation and investigation presentation
+services/incident_investigation.py Search application seam, normalization, feedback, telemetry
+services/stored_search.py      Parameterized SQL filtering, scoring, union, pagination
+services/evidence_catalog.py   Attributed educational source snapshots
+services/evidence_library.py   Publication review and preserved revisions
+services/nvd_service.py        External JSON acquisition
+services/cisa_kev_service.py   External HTML acquisition and parsing
+services/bind_remediation_workflow.py Bounded lab workflow and adapter interfaces
+database_commands.py           Additive schema initialization and scenario seed
+templates/investigation_search.html GET form, results, states, navigation
+templates/workspace_base.html  Shared motion and workspace presentation
+static/                       Styles and keyboard/motion interactions
+scripts/a3_mysql_smoke.py      Disposable MySQL CRUD verification
+scripts/a4_verify.py           MySQL corpus, query judgments, and measured checks
+scripts/a4_demo_server.py      Local MySQL documentation server
+scripts/a4_capture.mjs         Browser screenshots and PDF rendering
+scripts/build_a4_report.py     README-to-HTML submission renderer
+tests/                        Route, retrieval, service, workflow regression tests
+docs/a4/                      Schema, evaluation, raw verification evidence
+docs/screenshots/             Submission screenshots
+docs/submission/              A1–A4 reports and HTML sources
 ```
 
-Project terminology and decisions are documented in [`CONTEXT.md`](CONTEXT.md), [`docs/adr/0002-select-infrarisk-analyzer.md`](docs/adr/0002-select-infrarisk-analyzer.md), and [`docs/adr/0003-use-nvd-and-cisa-kev-for-a2-external-intelligence.md`](docs/adr/0003-use-nvd-and-cisa-kev-for-a2-external-intelligence.md).
+Search responsibilities are split among request handling, retrieval/service logic, models, and templates. No advanced architecture pattern is required to follow the GET → SQLAlchemy → MySQL → results flow.
+
+## Known Limitations
+
+- Substring matching has no synonyms, stemming, phrase adjacency, typo tolerance, embeddings, or personalization.
+- Relevance is rule-based and can rank off-intent title matches above useful background evidence, as the rollback evaluation shows.
+- Leading-wildcard LIKE queries and CASE ranking can scan many candidate rows. SQL pagination bounds application memory; it does not provide a full-text index.
+- The small curated catalog and fictional reviews support education, not exhaustive vulnerability or incident coverage.
+- Newest/oldest ordering mixes source publication dates with saved-review update dates; unknown source dates are disclosed.
+- Browser-owned investigations have no authenticated account or cross-device identity. Clearing the session cookie loses access to that browser's investigation history.
+- Deterministic BIND adapters simulate local actions by default. The registered Docker adapter is optional; production execution is outside scope.
+- Public source summaries are snapshots. Normal searches do not refresh external sources.
+
+## Future Work — A5 and Later
+
+Evaluate MySQL full-text indexing or a dedicated retrieval index, add query suggestions and source-refinement prompts, and test synonym handling against a larger relevance judgment set. Later work may introduce embeddings, semantic retrieval, recommendations, and retrieval-augmented explanations grounded in retained evidence. Accurate query-to-click attribution, authenticated accounts, and personalized ranking require additional identity and privacy design. None is claimed as implemented in A4.

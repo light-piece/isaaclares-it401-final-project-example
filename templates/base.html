@@ -7,6 +7,7 @@
     <title>{% block title %}InfraRisk Analyzer{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='evidence.css') }}">
+    {% block workspace_assets %}{% endblock %}
 </head>
 <body class="no-js">
     <header class="site-header">
@@ -31,7 +32,7 @@
         </nav>
     </header>
 
-    <main>{% block content %}{% endblock %}</main>
+    <main class="{% block main_class %}{% endblock %}">{% block backdrop %}{% endblock %}{% block content %}{% endblock %}</main>
 
     {% block scripts %}{% endblock %}
 

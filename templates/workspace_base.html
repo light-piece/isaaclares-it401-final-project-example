@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block workspace_assets %}
+<link rel="stylesheet" href="{{ url_for('static', filename='workspace.css') }}">
+<script src="{{ url_for('static', filename='workspace.js') }}" defer></script>
+{% endblock %}
+{% block main_class %}review-experience{% endblock %}
+{% block backdrop %}
+<div class="semantic-highways workspace-highways" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+<div class="workspace-tools"><button type="button" data-motion-toggle hidden aria-pressed="false">Pause motion</button></div>
+{% endblock %}

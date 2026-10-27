@@ -3,12 +3,11 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import re
 
-from sqlalchemy import or_
-
 from extensions import db
-from models import ChangeRiskReview, IncidentCase, SearchTelemetry
+from models import IncidentCase, SearchTelemetry
 from services.evidence_library import SOURCE_FIELDS, correct_legacy_aws_attribution, pending_revision, publish_revision, store_pending
 from services.evidence_catalog import AWS_NETWORK_CASE as NETWORK_CATALOG_RECORD
+from services.stored_search import retrieve_records
 
 PAGE_SIZE = 10
 MAX_QUERY_LENGTH = 200
@@ -61,11 +60,6 @@ def normalize_query(value):
     return " ".join(value.split()).casefold()
 
 
-def _literal_pattern(value):
-    """Build a bound LIKE pattern whose wildcard characters stay literal."""
-    return f"%{value.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')}%"
-
-
 def pawcket(stage, weak=False, snapshot=None):
     if weak:
         return "That is a lead, not proof. A keyword coincidence is not a Risk Finding—suspicious infrastructure has fooled better diagrams."
@@ -95,6 +89,7 @@ class SearchPage:
     page: int
     pages: int
     normalized_query: str
+    page_size: int = PAGE_SIZE
 
 
 @dataclass(frozen=True)
@@ -157,59 +152,20 @@ class IncidentInvestigationService:
             raise ValueError("Unknown incident type filter.")
         if sort not in SORT_OPTIONS:
             raise ValueError("Unknown sort option.")
+        if len(technology) > MAX_QUERY_LENGTH:
+            raise ValueError("Use 200 characters or fewer for the technology filter.")
         if page < 1:
             raise ValueError("Page must be a positive number.")
-        statement = db.select(IncidentCase).where(IncidentCase.review_status == "accepted", IncidentCase.reviewed.is_(True))
-        if normalized:
-            terms = normalized.split()
-            for term in terms:
-                pattern = _literal_pattern(term)
-                statement = statement.where(or_(
-                    IncidentCase.title.ilike(pattern, escape="\\"),
-                    IncidentCase.searchable_text.ilike(pattern, escape="\\"),
-                    IncidentCase.technology.ilike(pattern, escape="\\"),
-                    IncidentCase.incident_type.ilike(pattern, escape="\\"),
-                ))
-        if source:
-            statement = statement.where(IncidentCase.source_organization == source)
-        if source_type:
-            statement = statement.where(IncidentCase.source_type == source_type)
-        if incident_type:
-            statement = statement.where(IncidentCase.incident_type == incident_type)
-        if technology:
-            statement = statement.where(IncidentCase.technology.ilike(_literal_pattern(technology.strip()), escape="\\"))
-        cases = db.session.scalars(statement).all()
-
-        reviews = []
-        # Change-Risk Reviews are searchable stored records, but incident filters
-        # intentionally scope the result set to Incident Cases.
-        if normalized and not any((source, source_type, incident_type, technology)):
-            review_statement = db.select(ChangeRiskReview)
-            for term in normalized.split():
-                pattern = _literal_pattern(term)
-                review_statement = review_statement.where(or_(
-                    ChangeRiskReview.title.ilike(pattern, escape="\\"),
-                    ChangeRiskReview.description.ilike(pattern, escape="\\"),
-                ))
-            reviews = db.session.scalars(review_statement).all()
-
-        records = [SearchResult(item, "Incident Case" if item.source_type == "Incident Evidence" else item.source_type, self.match_reason(item, normalized)) for item in cases]
-        records.extend(SearchResult(item, "Change-Risk Review", self.review_match_reason(item, normalized)) for item in reviews)
-        if sort == "relevance":
-            records.sort(key=lambda result: (-self.relevance_score(result.record, result.record_type, normalized), result.record.title.casefold()))
-        elif sort == "newest":
-            records.sort(key=lambda result: self.sort_date(result.record, result.record_type), reverse=True)
-        elif sort == "oldest":
-            records.sort(key=lambda result: self.sort_date(result.record, result.record_type))
-        else:
-            records.sort(key=lambda result: result.record.title.casefold())
-
-        total = len(records)
-        pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
-        if page > pages:
-            raise ValueError("That search results page does not exist.")
-        start = (page - 1) * PAGE_SIZE
-        return SearchPage(records[start:start + PAGE_SIZE], total, page, pages, normalized)
+        rows, total, pages = retrieve_records(normalized, source=source, source_type=source_type,
+            incident_type=incident_type, technology=technology, sort=sort, page=page, page_size=PAGE_SIZE)
+        results = []
+        for record, kind in rows:
+            if kind == "review":
+                results.append(SearchResult(record, "Change-Risk Review", self.review_match_reason(record, normalized)))
+            else:
+                record_type = "Incident Case" if record.source_type == "Incident Evidence" else record.source_type
+                results.append(SearchResult(record, record_type, self.match_reason(record, normalized)))
+        return SearchPage(results, total, page, pages, normalized)
 
     def match_reason(self, case, normalized):
         if not normalized:
@@ -228,40 +184,6 @@ class IncidentInvestigationService:
             return "Change-Risk Review title match"
         return "Change-Risk Review description match"
 
-    def relevance_score(self, record, record_type, normalized):
-        if not normalized:
-            return 0
-        title = record.title.casefold()
-        if record_type == "Change-Risk Review":
-            if title == normalized:
-                return 1000
-            score = 100 if any(term in title for term in normalized.split()) else 0
-            description = record.description.casefold()
-            for term in normalized.split():
-                if term in description:
-                    # Preserve title precedence while distinguishing stronger
-                    # repeated description evidence from alphabetical ties.
-                    score += min(description.count(term), 3) * 10
-            return score
-        terms = normalized.split()
-        score = 1000 if title == normalized else 0
-        for term in terms:
-            if term in title:
-                score += 100
-            if term in record.technology.casefold():
-                score += 40
-            if term in record.incident_type.casefold():
-                score += 30
-            if term in record.searchable_text.casefold():
-                score += 10
-        return score
-
-    @staticmethod
-    def sort_date(record, record_type):
-        if record_type != "Change-Risk Review":
-            return record.published_date
-        return (record.updated_at or datetime.min).isoformat()
-
     def record_search(self, original_query, page, result_count, *, source="", source_type="", incident_type="", technology="", sort="relevance", selected_case_id=None, selected_rank=None, event_type="search"):
         try:
             db.session.add(SearchTelemetry(original_query=original_query, normalized_query=normalize_query(original_query), filters={"source": source, "source_type": source_type, "incident_type": incident_type, "technology": technology}, sort=sort, page=page, result_count=result_count, no_results=not bool(result_count), selected_case_id=selected_case_id, selected_rank=selected_rank, event_type=event_type))
@@ -272,4 +194,4 @@ class IncidentInvestigationService:
             return False
 
     def record_activity(self, case_id, event_type):
-        return self.record_search("", 1, 0, selected_case_id=case_id, selected_rank=1, sort="relevance", event_type=event_type)
+        return self.record_search("", 1, 0, selected_case_id=case_id, sort="relevance", event_type=event_type)

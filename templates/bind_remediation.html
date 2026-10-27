@@ -1,10 +1,19 @@
-{% extends "base.html" %}
+{% extends "workspace_base.html" %}
 
 {% block title %}Guided BIND Remediation | InfraRisk Analyzer{% endblock %}
 
+{% from '_bind_step.html' import step_panel with context %}
+{% set active_step = {
+  'setup': 'setup', 'inspect': 'setup', 'identify': 'evidence',
+  'explain': 'plan', 'build': 'plan', 'review': 'review', 'approve': 'review',
+  'apply': 'apply', 'verify': 'verify', 'conclude': 'verify',
+  'recover': 'recovery', 'verify-restored': 'recovery',
+  'complete-ready': 'close', 'recovered-ready': 'close',
+  'complete': 'completion', 'complete-recovered': 'completion'
+}[page.current_stage] %}
 {% block content %}
 {% if review %}<div class="workflow-context"><p class="eyebrow">Saved Change-Risk Review</p><h1>{{ review.title }}</h1><p>{{ review.description }}</p><a href="{{ url_for('saved_review_detail', review_id=review.id) }}">View saved-review details</a></div>{% endif %}
-<div class="bind-workflow">
+<div class="bind-workflow remediation-workspace">
     <header class="bind-hero">
         <p class="eyebrow">Controlled learning simulation · Local lab only</p>
         <h1>Guided BIND Remediation</h1>
@@ -14,7 +23,7 @@
 
     <ol class="bind-progress" aria-label="Remediation workflow stages">
         {% for step in page.progress %}
-        <li class="{% if step.current %}current{% endif %}">{{ loop.index }}. {{ step.label }}</li>
+        <li class="{% if step.current %}current{% endif %}" {% if step.current %}aria-current="step"{% endif %}>{{ loop.index }}. {{ step.label }}</li>
         {% endfor %}
     </ol>
 
@@ -23,7 +32,7 @@
 
     <div class="bind-layout">
         <div class="bind-main">
-            <section class="workflow-panel">
+            {% set setup_panel %}{% call step_panel("setup", "Setup and systems", active_step, "workflow-panel") %}
                 <p class="eyebrow">01 · Setup and systems</p>
                 <h2>Start a bounded DNS lab</h2>
                 {% if page.actions.start %}
@@ -47,10 +56,10 @@
                 </form>
                 {% endif %}
                 {% endif %}
-            </section>
+            {% endcall %}{% endset %}
 
             {% if page.sections.evidence %}
-            <section class="workflow-panel">
+            {% set evidence_panel %}{% call step_panel("evidence", "Source and local-system evidence", active_step, "workflow-panel") %}
                 <p class="eyebrow">02 · Evidence before interpretation</p>
                 <h2>Compare local-system facts</h2>
                 <p class="source-separation">Source facts explain the general BIND behavior and operational risk. They do not prove local exposure. Local-system facts directly describe this controlled Affected System.</p>
@@ -93,11 +102,11 @@
                 {% else %}
                 <div class="finding"><strong>Risk Finding:</strong> {{ page.finding }}</div>
                 {% endif %}
-            </section>
+            {% endcall %}{% endset %}
             {% endif %}
 
             {% if page.sections.plan %}
-            <section class="workflow-panel">
+            {% set plan_panel %}{% call step_panel("plan", "Explanation and Remediation Plan", active_step, "workflow-panel") %}
                 <p class="eyebrow">03 · Explain and build</p>
                 <h2>Connect evidence to a bounded Mitigation</h2>
                 {% if page.saved_review.explanation_metadata %}
@@ -141,11 +150,11 @@
                 </div>
                 {% endif %}
                 {% endif %}
-            </section>
+            {% endcall %}{% endset %}
             {% endif %}
 
             {% if page.sections.review %}
-            <section class="workflow-panel">
+            {% set review_panel %}{% call step_panel("review", "Impact, rollback, and Approval Record", active_step, "workflow-panel") %}
                 <p class="eyebrow">04 · Impact, rollback, and approval</p>
                 <h2>Review before changing the lab</h2>
                 <ul>
@@ -176,11 +185,11 @@
                     <button class="button" type="submit">Approve local lab change</button>
                 </form>
                 {% else %}<p class="status-good"><strong>Approval Record:</strong> scope · {{ page.saved_review.approval_record.scope if page.saved_review.approval_record else 'controlled local lab' }}; status · approved by the Operator. This grants no production authority.</p>{% endif %}
-            </section>
+            {% endcall %}{% endset %}
             {% endif %}
 
             {% if page.sections.apply %}
-            <section class="workflow-panel">
+            {% set apply_panel %}{% call step_panel("apply", "Registered execution", active_step, "workflow-panel") %}
                 <p class="eyebrow">05 · Registered execution</p>
                 <h2>Apply the reviewed remediation</h2>
                 <p><code>{{ page.commands.apply }}</code></p>
@@ -206,11 +215,11 @@
                 </dl>
                 {% endif %}
                 {% endif %}
-            </section>
+            {% endcall %}{% endset %}
             {% endif %}
 
             {% if page.sections.verify %}
-            <section class="workflow-panel">
+            {% set verify_panel %}{% call step_panel("verify", "DNS Verification Checks", active_step, "workflow-panel") %}
                 <p class="eyebrow">06 · Verify behavior, not playbook status</p>
                 <h2>Read expected and observed DNS evidence</h2>
                 {% for check in page.checks %}
@@ -232,11 +241,11 @@
                     <div class="conclusion-actions"><button class="button" name="conclusion" value="pass" type="submit">Conclude pass</button><button name="conclusion" value="fail" type="submit">Conclude fail and recover</button></div>
                 </form>
                 {% endif %}
-            </section>
+            {% endcall %}{% endset %}
             {% endif %}
 
             {% if page.sections.recovery %}
-            <section class="workflow-panel recovery-panel">
+            {% set recovery_panel %}{% call step_panel("recovery", "Recovery and restored-state verification", active_step, "workflow-panel recovery-panel") %}
                 <p class="eyebrow">07 · Recovery</p><h2>Restore and prove the prior state</h2>
                 {% if page.actions.rollback %}
                 <p><code>{{ page.commands.rollback }}</code></p><p><strong>Registered inventory:</strong> <code>{{ page.commands.registered_artifacts.inventory }}</code>; <strong>rollback playbook:</strong> <code>{{ page.commands.registered_artifacts.rollback }}</code></p><p><strong>Target:</strong> {{ page.commands.registered_artifacts.target }}. <strong>Effect:</strong> restore the previous BIND configuration and verify recursive behavior.</p>
@@ -258,20 +267,28 @@
                 {% if page.restored_check %}
                 <div class="{{ 'status-good' if page.restored_check.passed else 'status-bad' }}"><strong>{{ page.restored_check.name }} {{ page.restored_check.result }}</strong><dl><dt>Command</dt><dd><code>{{ page.restored_check.command }}</code></dd><dt>Expected evidence</dt><dd>{{ page.restored_check.expected }}</dd><dt>Observed evidence</dt><dd>{{ page.restored_check.observed }}</dd><dt>Operator interpretation</dt><dd>{{ page.restored_check.interpretation }}</dd><dt>Timestamp</dt><dd>{{ page.restored_check.timestamp }}</dd></dl></div>
                 {% endif %}
-            </section>
+            {% endcall %}{% endset %}
             {% endif %}
 
             {% if page.sections.close %}
-            <section class="workflow-panel"><h2>Close the Change-Risk Review</h2>{% if page.current_stage == 'recovered-ready' %}<p>Recovery is not successful remediation; it confirms that the prior local lab state was restored.</p>{% endif %}<form method="post" action="{{ action_url }}"><input type="hidden" name="action" value="{{ page.actions.complete.token }}"><button class="button" type="submit">Complete review</button></form></section>
+            {% set close_panel %}{% call step_panel("close", "Close the review", active_step) %}<h2>Close the Change-Risk Review</h2>{% if page.current_stage == 'recovered-ready' %}<p>Recovery is not successful remediation; it confirms that the prior local lab state was restored.</p>{% endif %}<form method="post" action="{{ action_url }}"><input type="hidden" name="action" value="{{ page.actions.complete.token }}"><button class="button" type="submit">Complete review</button></form>{% endcall %}{% endset %}
             {% elif page.sections.completion %}
-            <section class="workflow-panel completion"><p class="eyebrow">Review decision</p><h2>{{ page.completion_title }}</h2><p>This result applies only to the controlled local lab and grants no production approval.</p>{% if page.outcome == 'recovered' %}<p><strong>Recovery is not successful remediation:</strong> the prior local lab state was verified after rollback.</p>{% endif %}</section>
+            {% set completion_panel %}{% call step_panel("completion", "Review outcome", active_step, "workflow-panel completion") %}<p class="eyebrow">Review decision</p><h2>{{ page.completion_title }}</h2><p>This result applies only to the controlled local lab and grants no production approval.</p>{% if page.outcome == 'recovered' %}<p><strong>Recovery is not successful remediation:</strong> the prior local lab state was verified after rollback.</p>{% endif %}{% endcall %}{% endset %}
             {% endif %}
+            {% set panels = [('setup', setup_panel|default('')), ('evidence', evidence_panel|default('')), ('plan', plan_panel|default('')), ('review', review_panel|default('')), ('apply', apply_panel|default('')), ('verify', verify_panel|default('')), ('recovery', recovery_panel|default('')), ('close', close_panel|default('')), ('completion', completion_panel|default(''))] %}
+            {% for key, panel in panels if key == active_step %}{{ panel }}{% endfor %}
+            {% for key, panel in panels if key != active_step %}{{ panel }}{% endfor %}
         </div>
 
-        <aside class="audit-panel">
+        <aside class="bind-context-rail">
+            {% include '_dns_flow.html' %}
+            <div class="audit-panel">
+            <details class="audit-disclosure"><summary>Audit Trail · {{ page.audit_trail|length }} events</summary>
             <p class="eyebrow">Audit Trail</p><h2>What happened</h2>
             {% if page.audit_trail %}<ol>{% for event in page.audit_trail %}<li>{{ event }}</li>{% endfor %}</ol>{% else %}<p>No lab actions have occurred.</p>{% endif %}
+            </details>
             <form method="post" action="{{ action_url }}"><input type="hidden" name="action" value="{{ page.actions.reset.token }}"><button class="button" type="submit">Reset local demonstration</button></form>
+            </div>
         </aside>
     </div>
 </div>

@@ -1,0 +1,8 @@
+Verification date: 2026-10-27 UTC
+Command: .venv/bin/python -m pytest -q
+Result: 171 passed in 4.53s
+
+Database checks:
+A3 disposable MySQL CRUD smoke check passed across separate application instances.
+A4 MySQL verification passed: 7 judged queries and 8 reliability/pagination/telemetry checks.
+Browser: 1440px desktop and 390px mobile; no horizontal page overflow or JavaScript exceptions.

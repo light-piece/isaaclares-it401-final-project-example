@@ -1,8 +1,9 @@
-{% extends "base.html" %}
+{% extends "workspace_base.html" %}
 {% block title %}{{ review.title }} · InfraRisk Analyzer{% endblock %}
 {% block content %}
-<section class="intelligence-workspace">
-    <div>
+<section class="saved-workspace saved-detail" data-focus-group>
+    <header class="bind-hero search-heading">
+        <a href="{{ url_for('saved_reviews') }}">← All saved reviews</a>
         <p class="eyebrow">Saved Change-Risk Review</p>
         <h1>{{ review.title }}</h1>
         <p>{{ review.description }}</p>
@@ -12,23 +13,24 @@
             <a href="{{ url_for('bind_intelligence', review_id=review.id) }}">External Intelligence and retained evidence</a>
             <a href="{{ url_for('delete_saved_review', review_id=review.id) }}">Delete review</a>
         </div>
-    </div>
-    <dl>
+    </header>
+    <section data-focus-card class="workflow-panel review-overview"><p class="eyebrow">Review at a glance</p><h2>Current review context</h2>
+    <dl class="review-facts">
         <dt>Workflow stage</dt><dd>{{ review.workflow_stage|replace('-', ' ')|title }}</dd>
         <dt>Outcome</dt><dd>{{ review.outcome|title if review.outcome else 'Not yet concluded' }}</dd>
         <dt>Affected System</dt><dd>{{ review.affected_system_context.name }} · {{ review.affected_system_context.role }}</dd>
         <dt>Environment</dt><dd>{{ review.affected_system_context.environment }}</dd>
         <dt>Created</dt><dd>{{ review.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</dd>
         <dt>Updated</dt><dd>{{ review.updated_at.strftime('%Y-%m-%d %H:%M UTC') }}</dd>
-    </dl>
-    <section>
+    </dl></section>
+    <section data-focus-card class="workflow-panel">
         <h2>Operator notes</h2>
         <p>{{ review.operator_notes or 'No Operator notes recorded.' }}</p>
     </section>
-    <section>
+    <section data-focus-card class="workflow-panel">
         <h2>Evidence Artifacts</h2>
         {% for artifact in review.evidence_artifacts %}
-        <article class="saved-evidence">
+        <article class="saved-evidence retained-artifact">
             <h3>{{ artifact.title }}</h3>
             <p>{{ artifact.description }}</p>
             <p><strong>Source:</strong> {{ artifact.source }}{% if artifact.source_data.kev %} · CISA KEV{% endif %} · <strong>CVE Identifier:</strong> {{ artifact.external_identifier }}</p>
@@ -37,7 +39,7 @@
         </article>
         {% else %}<p>No retained Evidence Artifacts.</p>{% endfor %}
     </section>
-    <section>
+    <section data-focus-card class="workflow-panel">
         <h2>Audit Trail</h2>
         <ol>{% for event in review.audit_events %}<li><strong>{{ event.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</strong> — {{ event.message }}</li>{% endfor %}</ol>
     </section>

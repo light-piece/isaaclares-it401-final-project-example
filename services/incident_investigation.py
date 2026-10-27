@@ -7,30 +7,18 @@ from sqlalchemy import or_
 
 from extensions import db
 from models import ChangeRiskReview, IncidentCase, SearchTelemetry
+from services.evidence_library import SOURCE_FIELDS, correct_legacy_aws_attribution, pending_revision, publish_revision, store_pending
+from services.evidence_catalog import AWS_NETWORK_CASE as NETWORK_CATALOG_RECORD
 
 PAGE_SIZE = 10
 MAX_QUERY_LENGTH = 200
 SORT_OPTIONS = ("relevance", "newest", "oldest", "title")
 SOURCE_OPTIONS = ("AWS", "Cloudflare", "IBM", "Splunk")
-SOURCE_TYPE_OPTIONS = ("Incident Evidence", "Postmortem", "Outage Report")
+SOURCE_TYPE_OPTIONS = ("Incident Evidence", "Industry Guidance", "Research")
 TYPE_OPTIONS = ("Network", "DNS", "Deployment", "Access", "Configuration", "Capacity")
 
-AWS_NETWORK_CASE = {
-    "source_organization": "AWS",
-    "source_type": "Incident Evidence",
-    "title": "AWS network traffic shift isolated storage nodes",
-    "published_date": "2017-03-01",
-    "original_url": "https://aws.amazon.com/message/41926/",
-    "incident_type": "Network",
-    "technology": "Amazon S3 network routing and storage",
-    "triggering_change": "A capacity upgrade moved traffic from the primary network onto a smaller redundant network.",
-    "impact": "Storage nodes became isolated and Amazon S3 experienced elevated error rates in the US-EAST-1 Region.",
-    "cause": "The redundant network did not have capacity for the shifted traffic, causing unexpected node isolation.",
-    "lesson": "Validate redundant-path capacity and use staged traffic shifts with a defined rollback before removing the primary path.",
-    "searchable_text": "AWS network traffic shift capacity upgrade redundant network storage nodes isolated Amazon S3 outage routing rollback staged traffic.",
-    "reviewed": False,
-    "review_status": "pending-review",
-    "availability": "historical snapshot",
+AWS_NETWORK_CASE = {field: NETWORK_CATALOG_RECORD[field] for field in SOURCE_FIELDS} | {
+    "reviewed": False, "review_status": "pending-review",
 }
 
 
@@ -44,7 +32,7 @@ class AwsIncidentSourceAdapter:
     source_key = "AWS"
 
     def acquire(self):
-        return {**AWS_NETWORK_CASE, "retrieved_at": datetime.now(timezone.utc)}
+        return {**NETWORK_CATALOG_RECORD, "retrieved_at": datetime.now(timezone.utc)}
 
 
 def normalize_import_record(record):
@@ -61,6 +49,7 @@ def normalize_import_record(record):
     if not str(record["original_url"]).startswith(("https://", "http://")):
         raise IncidentImportError("The source snapshot does not contain a valid original URL.")
     return {field: record[field] for field in required} | {
+        **{field: record[field] for field in ("key", "source_title", "incident_date", "verified_at", "verification_type", "document_format", "explanation", "risk_finding", "preventative_control", "missing_control", "next_checks") if field in record},
         "retrieved_at": record.get("retrieved_at") or datetime.now(timezone.utc),
         "reviewed": False,
         "review_status": "pending-review",
@@ -77,7 +66,7 @@ def _literal_pattern(value):
     return f"%{value.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')}%"
 
 
-def pawcket(stage, weak=False):
+def pawcket(stage, weak=False, snapshot=None):
     if weak:
         return "That is a lead, not proof. A keyword coincidence is not a Risk Finding—suspicious infrastructure has fooled better diagrams."
     messages = {
@@ -87,6 +76,15 @@ def pawcket(stage, weak=False):
         "finding": "Good. State what the evidence supports and what it does not; certainty cosplay is not a control.",
         "control": "A staged shift, capacity validation, and rollback threshold make a far less exciting outage story.",
     }
+    if snapshot:
+        if stage == "explanation":
+            return snapshot.get("explanation", snapshot["lesson"])
+        if stage == "control":
+            return snapshot.get("preventative_control", snapshot["lesson"])
+        if stage == "lead":
+            return "Read what this source actually establishes: " + snapshot["cause"]
+        if stage == "briefing" and snapshot.get("key") != "aws-ebs-2011":
+            return "Follow the triggering change and its dependencies. " + snapshot["lesson"]
     return messages[stage]
 
 
@@ -111,26 +109,15 @@ class IncidentInvestigationService:
         self.source_adapter = source_adapter or AwsIncidentSourceAdapter()
 
     def import_aws_case(self):
+        correct_legacy_aws_attribution()
         try:
             record = normalize_import_record(self.source_adapter.acquire())
         except IncidentImportError:
             raise
         except Exception as exc:
             raise IncidentImportError("The AWS source is unavailable. The stored investigation data was not changed.") from exc
-        case = db.session.scalar(db.select(IncidentCase).filter_by(original_url=AWS_NETWORK_CASE["original_url"]))
-        if case is None:
-            case = IncidentCase(**record)
-            db.session.add(case)
-        else:
-            # A retry refreshes the pending snapshot but never silently republishes it.
-            for field, value in record.items():
-                if field not in {"reviewed", "review_status"}:
-                    setattr(case, field, value)
-            if case.review_status != "accepted":
-                case.reviewed = False
-                case.review_status = "pending-review"
         try:
-            db.session.commit()
+            case = store_pending(record)
         except Exception as exc:
             db.session.rollback()
             raise IncidentImportError("The imported source could not be saved. The previous snapshot is still available.") from exc
@@ -138,24 +125,21 @@ class IncidentInvestigationService:
 
     def ensure_aws_case(self):
         """Open the established demo path with the curated case already accepted."""
+        correct_legacy_aws_attribution()
         case = db.session.scalar(db.select(IncidentCase).filter_by(original_url=AWS_NETWORK_CASE["original_url"]))
         if case is None:
             case = IncidentCase(**{**AWS_NETWORK_CASE, "reviewed": True, "review_status": "accepted"})
             db.session.add(case)
-        else:
-            case.reviewed = True
-            case.review_status = "accepted"
+        elif not case.reviewed or case.review_status != "accepted":
+            raise ValueError("The featured source is awaiting review or was rejected. Choose another reviewed Incident Case.")
         db.session.commit()
         return case
 
-    def review_case(self, case, decision):
+    def review_case(self, case, decision, revision=None):
         if decision not in {"accept", "reject"}:
             raise ValueError("Choose whether to accept or reject the imported source.")
-        case.review_status = "accepted" if decision == "accept" else "rejected"
-        case.reviewed = decision == "accept"
-        case.source_error = None
         try:
-            db.session.commit()
+            publish_revision(case, revision or pending_revision(case), decision)
         except Exception as exc:
             db.session.rollback()
             raise IncidentImportError("The source review could not be saved. Please try again.") from exc
@@ -209,7 +193,7 @@ class IncidentInvestigationService:
                 ))
             reviews = db.session.scalars(review_statement).all()
 
-        records = [SearchResult(item, "Incident Case", self.match_reason(item, normalized)) for item in cases]
+        records = [SearchResult(item, "Incident Case" if item.source_type == "Incident Evidence" else item.source_type, self.match_reason(item, normalized)) for item in cases]
         records.extend(SearchResult(item, "Change-Risk Review", self.review_match_reason(item, normalized)) for item in reviews)
         if sort == "relevance":
             records.sort(key=lambda result: (-self.relevance_score(result.record, result.record_type, normalized), result.record.title.casefold()))
@@ -228,6 +212,8 @@ class IncidentInvestigationService:
         return SearchPage(records[start:start + PAGE_SIZE], total, page, pages, normalized)
 
     def match_reason(self, case, normalized):
+        if not normalized:
+            return "Reviewed record in the selected library filters"
         if normalized and normalized == case.title.casefold(): return "Exact Incident Case title match"
         if any(term in case.title.casefold() for term in normalized.split()): return "Incident Case title match"
         if any(term in case.technology.casefold() for term in normalized.split()): return "Affected technology match"
@@ -272,7 +258,7 @@ class IncidentInvestigationService:
 
     @staticmethod
     def sort_date(record, record_type):
-        if record_type == "Incident Case":
+        if record_type != "Change-Risk Review":
             return record.published_date
         return (record.updated_at or datetime.min).isoformat()
 

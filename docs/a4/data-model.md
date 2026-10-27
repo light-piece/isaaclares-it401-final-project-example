@@ -2,6 +2,8 @@
 
 ```text
 IncidentCase 1 ───< InvestigationBrief
+IncidentCase 1 ───< EvidenceRevision
+IncidentCase 1 ───< InvestigationRun (browser-owned, frozen evidence copies)
 IncidentCase 1 ───< SearchTelemetry (optional selected_case_id)
 ControlledScenario 1 ───< ChangeRiskReview
 ChangeRiskReview 1 ───< EvidenceArtifact
@@ -10,13 +12,31 @@ ChangeRiskReview 1 ───< AuditEvent
 
 ## IncidentCase
 
-`IncidentCase` is a reviewed historical public record, deliberately separate
-from an IT Change. It stores `source_organization`, `source_type`, `title`,
+`IncidentCase` is the existing storage projection for curated source material,
+deliberately separate from an IT Change. Its `source_type` distinguishes Incident
+Evidence, Industry Guidance, and Research; only Incident Evidence starts a guided
+Incident Case investigation. It stores `source_organization`, `source_type`, `title`,
 `published_date`, `original_url`, `retrieved_at`, `incident_type`,
 `technology`, `triggering_change`, `impact`, `cause`, `lesson`, and bounded
 `searchable_text`. `reviewed` and `review_status` prevent a pending or rejected
 source snapshot from entering normal search. `availability` and `source_error`
 make stale or unavailable source conditions explicit.
+
+## EvidenceRevision and InvestigationRun
+
+`EvidenceRevision` stores an immutable JSON source payload, including document
+format, verification metadata, and case-specific teaching material. Its separate
+review status tracks pending, accepted, rejected, and superseded revisions. An
+accepted replacement updates the searchable projection without deleting prior
+revisions. Rejecting a replacement leaves the accepted projection available.
+
+`InvestigationRun` stores browser ownership, progress, timestamps, and exact
+copies of its primary evidence and attached supporting guidance. Each form is
+bound to its run so two tabs investigating the same case keep separate progress.
+Completed runs provide the retained source context around an Investigation Brief.
+Existing signed-session progress is migrated when resumed or opened in history.
+The cookie contains identifiers and a compact stage summary; evidence stays in
+the database. Browser identity is not an authenticated Operator account.
 
 ## ChangeRiskReview and EvidenceArtifact
 

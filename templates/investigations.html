@@ -1,13 +1,42 @@
 {% extends "base.html" %}
 {% block title %}Investigations · InfraRisk Analyzer{% endblock %}
 {% block content %}
-<section class="bind-workflow">
-  <div class="bind-hero"><p class="eyebrow">Mission control</p><h1>Investigate real outages. Prepare safer infrastructure changes.</h1><p>Follow a source-backed Incident Case one question at a time. This educational workflow does not approve production changes or prove local exposure.</p></div>
-  {% if case %}
-  <article class="workflow-panel"><p class="eyebrow">Active Incident Case</p><h2>{{ case.title }}</h2><p>{{ case.impact }}</p><a class="button" href="{{ url_for('investigate_case', case_id=case.id) }}">Resume investigation</a></article>
-  {% else %}
-  <form method="post" class="workflow-panel"><p class="eyebrow">First vertical slice</p><h2>AWS network traffic shift</h2><p>Open a reviewed historical AWS Incident Case about a capacity upgrade that shifted traffic to an undersized redundant network.</p><button type="submit">Start an Investigation</button><p><a href="{{ url_for('import_investigation') }}">Import and review a source snapshot</a></p></form>
-  {% endif %}
-  <aside class="audit-panel"><h2>🐈 Pawcket</h2><p>{{ pawcket_message }}</p><p class="subtle">Pawcket’s humor targets weak reasoning or suspicious infrastructure, not the Operator.</p></aside>
+<section class="bind-workflow investigation-home">
+  <header class="bind-hero">
+    <p class="eyebrow">A4 · Source-backed investigations</p>
+    <h1>Investigate real outages. Prepare safer infrastructure changes.</h1>
+    <p>Study a documented infrastructure failure, follow the source evidence, and carry its lesson into a proposed IT Change.</p>
+    <p class="bind-boundary">Historical Incident Cases are learning evidence. They do not prove local exposure or approve production changes.</p>
+  </header>
+
+  <div class="investigation-home-grid">
+    {% if case %}
+    <article class="workflow-panel featured-case">
+      <p class="eyebrow">Your investigation · {{ state.stage|replace('-', ' ')|title }}</p>
+      <h2>{{ case.title }}</h2>
+      <p>{{ case.impact }}</p>
+      <div class="action-row">
+        <a class="button" href="{{ url_for('investigate_case', case_id=case.id) }}">{% if state.stage == 'complete' %}View Investigation Brief{% elif state.stage == 'insufficient-evidence' %}Review investigation outcome{% else %}Resume investigation{% endif %}</a>
+        <form method="post"><button class="button button-secondary" type="submit" aria-label="Start a new investigation from the featured AWS case">Start a new investigation</button></form>
+      </div>
+    </article>
+    {% else %}
+    <article class="workflow-panel featured-case">
+      <p class="eyebrow">Featured Incident Case · AWS</p>
+      <h2>A network change with a costly dependency</h2>
+      <p>Follow a capacity upgrade that shifted traffic onto an undersized redundant network, then identify the control that could have prevented the outage.</p>
+      <form method="post"><button type="submit">Start an Investigation</button></form>
+    </article>
+    {% endif %}
+
+    <article class="workflow-panel search-entry">
+      <p class="eyebrow">Search reviewed evidence</p>
+      <h2>Find a case relevant to your work</h2>
+      <p>Browse reviewed Incident Cases, Industry Guidance, and Change Reviews.</p><p><a href="{{ url_for('investigation_history') }}">View investigation history</a></p>
+      <a class="button button-secondary" href="{{ url_for('investigation_search') }}">Search investigations</a>
+    </article>
+  </div>
+
+  {% with pawcket_stage='briefing', pawcket_message=pawcket_message %}{% include '_pawcket.html' %}{% endwith %}
 </section>
 {% endblock %}

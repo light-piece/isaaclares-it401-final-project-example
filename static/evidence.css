@@ -1,0 +1,24 @@
+/* Supplement to style.css; load after the shared stylesheet. */
+.evidence-workspace { min-width: 0; }
+.evidence-workspace h1,
+.evidence-workspace h2,
+.evidence-workspace h3,
+.evidence-workspace p,
+.evidence-workspace a,
+.evidence-workspace dd { overflow-wrap: anywhere; }
+.evidence-sections { margin-top: 24px; }
+.evidence-facts { display: grid; gap: 18px 24px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 20px 0; }
+.evidence-facts > div { min-width: 0; }
+.evidence-facts dt { color: #a9eaf0; font-size: .8rem; font-weight: 800; margin-bottom: 6px; }
+.evidence-facts dd { color: #dceaf5; margin: 0; white-space: pre-line; }
+.evidence-facts-long { grid-template-columns: minmax(0, 1fr); }
+.evidence-workspace .source-separation { border-left: 3px solid #70e8f2; padding-left: 16px; white-space: pre-line; }
+.evidence-workspace .task-callout form { margin-top: 16px; }
+.history-card .evidence-facts { max-width: 700px; }
+@media (max-width: 600px) {
+  .evidence-facts { grid-template-columns: minmax(0, 1fr); }
+  .evidence-workspace .action-row { align-items: stretch; }
+  .evidence-workspace .action-row > *,
+  .evidence-workspace form > .button { box-sizing: border-box; max-width: 100%; width: 100%; }
+  .evidence-workspace .button { text-align: center; white-space: normal; }
+}

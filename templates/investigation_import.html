@@ -1,13 +1,24 @@
 {% extends "base.html" %}
-{% block title %}Import Incident Case · InfraRisk Analyzer{% endblock %}
+{% block title %}Source review queue · InfraRisk Analyzer{% endblock %}
 {% block content %}
-<section class="bind-workflow">
-  <div class="bind-hero"><p class="eyebrow">Source intake</p><h1>Import a public Incident Case</h1><p>Imported snapshots remain private to review until an Operator accepts them. Search never calls an external source.</p></div>
-  {% if error %}<p class="workflow-message error">{{ error }}</p>{% endif %}
-  {% if case %}
-  <article class="workflow-panel"><p class="eyebrow">{{ case.review_status|title }} · {{ case.source_organization }}</p><h2>{{ case.title }}</h2><p>{{ case.impact }}</p><p><strong>Original source:</strong> <a href="{{ case.original_url }}">{{ case.original_url }}</a><br><strong>Retrieved:</strong> {{ case.retrieved_at }}<br><strong>Availability:</strong> {{ case.availability }}</p>
-    {% if case.review_status == 'pending-review' %}<form method="post" action="{{ url_for('review_investigation', case_id=case.id) }}"><button name="decision" value="accept">Accept for search</button> <button name="decision" value="reject">Reject snapshot</button></form>{% elif case.review_status == 'accepted' %}<p class="workflow-message">Accepted. This Incident Case is now searchable.</p>{% else %}<p class="workflow-message error">Rejected. This snapshot remains stored but is not searchable.</p>{% endif %}
-  </article>
-  {% else %}<form method="post" class="workflow-panel"><input type="hidden" name="source" value="AWS"><p class="eyebrow">Curated adapter</p><h2>AWS network traffic shift</h2><p>Acquire the deterministic public AWS incident snapshot for Operator review.</p><button type="submit">Import snapshot</button></form>{% endif %}
+<section class="bind-workflow evidence-workspace">
+  <header class="bind-hero search-heading"><p class="eyebrow">Source intake</p><h1>Review source snapshots</h1><p>Inspect attribution and the complete educational summary before accepting it for search. Accepted evidence remains available while replacements await review.</p><a href="{{ url_for('investigation_search') }}">Back to reviewed library</a></header>
+  {% if error %}<p class="workflow-message error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" class="workflow-panel workflow-form"><label>Curated source record<select name="catalog_key">{% for record in catalog %}<option value="{{ record.key }}">{{ record.source_organization }} · {{ record.title }}</option>{% endfor %}</select></label><p>Stage the checked-in curated summary for review. This does not fetch a live page or change its verification date.</p><button type="submit">Stage snapshot for review</button></form>
+  <div class="search-results-heading"><h2>Pending review</h2><p>{{ queue|length }} snapshot{{ '' if queue|length == 1 else 's' }}</p></div>
+  <div class="search-results">
+  {% for item in queue %}{% set record = item.payload %}
+    <article class="workflow-panel" id="revision-{{ item.id }}"><p class="eyebrow">Pending-Review · {{ record.source_organization }} · Revision {{ item.id }}</p><h2>{{ record.title }}</h2>
+      <dl class="evidence-facts">
+        {% for label, key in [('Evidence purpose','source_type'),('Document format','document_format'),('Publication date','published_date'),('Curated verification','verified_at'),('Snapshot stored at','retrieved_at'),('Availability','availability'),('Operational topic','incident_type'),('Technology','technology')] %}<div><dt>{{ label }}</dt><dd>{{ record.get(key, 'Not recorded') }}</dd></div>{% endfor %}
+      </dl>
+      <p><strong>Original source:</strong> <a href="{{ record.original_url }}" target="_blank" rel="noopener noreferrer">{{ record.original_url }} ↗</a></p>
+      <dl class="evidence-facts evidence-facts-long">{% for label, key in [('Trigger or operational context','triggering_change'),('Impact or applicability','impact'),('Cause or practice rationale','cause'),('Lesson','lesson'),('Searchable summary','searchable_text'),('Pawcket interpretation','explanation'),('Proposed review concern','risk_finding'),('Suggested preventative control','preventative_control'),('Missing-control check','missing_control'),('Next checks','next_checks')] %}<div><dt>{{ label }}</dt><dd>{{ record.get(key, 'Not recorded') }}</dd></div>{% endfor %}</dl>
+      {% if item.case.reviewed %}<details><summary>Compare with the currently accepted summary</summary><p><strong>Impact:</strong> {{ item.case.impact }}</p><p><strong>Cause:</strong> {{ item.case.cause }}</p><p><strong>Lesson:</strong> {{ item.case.lesson }}</p><a href="{{ url_for('evidence_detail', case_id=item.case.id) }}">Inspect all accepted source facts</a></details>{% endif %}
+      <p class="field-help">Acceptance checks attribution and summary fidelity for educational use. It does not establish local exposure or approve an IT Change.</p>
+      <form method="post" action="{{ url_for('review_investigation', case_id=item.incident_case_id) }}"><input type="hidden" name="revision_id" value="{{ item.id }}"><div class="action-row"><button name="decision" value="accept">Accept for search</button><button class="button button-secondary" name="decision" value="reject">Reject snapshot</button></div></form>
+    </article>
+  {% else %}<article class="workflow-panel"><h2>No pending snapshots</h2><p>The reviewed library remains available. Stage a source record above to review a new snapshot.</p></article>{% endfor %}
+  </div>
 </section>
 {% endblock %}

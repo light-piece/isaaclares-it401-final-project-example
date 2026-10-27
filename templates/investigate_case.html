@@ -1,9 +1,98 @@
 {% extends "base.html" %}
 {% block title %}{{ case.title }} · InfraRisk Analyzer{% endblock %}
 {% block content %}
-<section class="bind-workflow"><div class="bind-hero"><p class="eyebrow">Incident Case · {{ case.source_organization }}</p><h1>{{ case.title }}</h1><p>Historical public Incident Case, not a claim about your local Affected System.</p></div>
-<ol class="bind-progress"><li class="current">1 Briefing</li><li class="{% if stage in ('explanation','control','brief-ready','complete','insufficient-evidence') %}current{% endif %}">2 Evidence</li><li class="{% if stage in ('control','brief-ready','complete') %}current{% endif %}">3 Assessment</li><li class="{% if stage == 'complete' %}current{% endif %}">4 Brief</li></ol>
-{% if error %}<p class="workflow-message error">{{ error }}</p>{% endif %}
-{% if stage == 'briefing' %}<article class="workflow-panel"><h2>Case briefing</h2><div class="source-fact-grid"><article><span>Triggering change</span><p>{{ case.triggering_change }}</p></article><article><span>Affected technology</span><p>{{ case.technology }}</p></article><article><span>Impact</span><p>{{ case.impact }}</p></article><article><span>Source</span><p>{{ case.source_organization }} · {{ case.published_date }}<br><a href="{{ case.original_url }}">Original source</a></p></article></div><form method="post"><button name="action" value="discover">Discover stored evidence</button></form></article>{% elif stage == 'discovery' %}<article class="workflow-panel"><p class="eyebrow">Evidence discovery</p><h2>Find a credible Evidence Lead</h2><p>Search reviewed stored records, then inspect the source-backed AWS lead. A match is not proof of local exposure.</p><p><a class="button" href="{{ url_for('investigation_search', q='network traffic') }}">Search stored Incident Cases</a></p><form method="post"><button name="action" value="inspect">Inspect the AWS Evidence Lead</button></form></article>{% elif stage == 'lead-inspection' %}<article class="workflow-panel"><p class="eyebrow">Evidence Lead · {{ case.source_type }}</p><h2>{{ case.cause }}</h2><p>Source snapshot retrieved {{ case.retrieved_at }}. {{ case.lesson }}</p><form method="post"><button name="action" value="explain">Ask Pawcket for a plain-language explanation</button></form></article>{% elif stage == 'explanation' %}<article class="workflow-panel"><p class="eyebrow">Plain-language explanation</p><p class="source-separation"><strong>Pawcket explains:</strong> {{ pawcket_message }}</p><form method="post" class="workflow-form"><label>Lead strength<select name="lead_strength"><option value="credible">Credible source-backed Incident Case</option><option value="thin">Thin evidence — stop without a finding</option><option value="weak">Weak product or keyword match</option></select></label><label>Remaining uncertainty<textarea name="uncertainty">This public Incident Case does not prove the local Affected System is affected.</textarea></label><button name="action" value="finding">Continue investigation</button></form></article>{% elif stage == 'insufficient-evidence' %}<article class="workflow-panel completion"><p class="eyebrow">Investigation stopped</p><h2>Insufficient evidence</h2><p>The available lead is related, but it is not enough to support a Risk Finding about the local Affected System.</p><p class="source-separation">Pawcket: That is a lead, not proof. The evidence does not establish safety, exposure, or approval.</p><p><a href="{{ case.original_url }}">Review the original {{ case.source_organization }} source</a></p></article>{% elif stage == 'control' %}<article class="workflow-panel"><h2>Risk Finding recorded</h2><p>{{ session['investigation']['risk_finding'] }}</p><p class="source-separation">{{ pawcket_message }}</p><form method="post" class="workflow-form"><label>Preventative control<textarea name="preventative_control">Validate redundant-path capacity, stage traffic shifts, and define rollback thresholds.</textarea></label><button name="action" value="control">Set preventative control</button></form></article>{% elif stage == 'brief-ready' %}<article class="workflow-panel"><h2>Ready to create an Investigation Brief</h2><p>It will preserve the source, triggering change, impact, Risk Finding, uncertainty, control, and next checks. It is not an approval decision.</p><form method="post" class="workflow-form"><label>Associate with an existing proposed IT Change<select name="change_ticket" required><option value="">Choose a Change Ticket</option>{% for change in changes %}<option value="{{ change.change_ticket }}">{{ change.change_ticket }} · {{ change.title }} · {{ change.risk_level }} Risk</option>{% endfor %}</select></label><p class="subtle">This records the lesson beside the IT Change; it does not change its Risk Level, Review Status, or approval records.</p><button name="action" value="brief">Create Investigation Brief</button></form></article>{% else %}<article class="workflow-panel completion"><p class="eyebrow">Investigation Brief · {{ brief.source_type }}</p><h2>{{ brief.risk_finding }}</h2><p><strong>Source:</strong> {{ brief.source_organization }} · {{ brief.published_date }} · <a href="{{ brief.source_url }}">Original source</a></p><p><strong>Triggering change:</strong> {{ brief.triggering_change }}</p><p><strong>Impact:</strong> {{ brief.impact }}</p><p><strong>Associated IT Change:</strong> {{ brief.change_ticket }} · {{ brief.associated_change_title }} ({{ brief.associated_change_risk_level }} Risk · {{ brief.associated_change_review_status }})</p><p><strong>Missing control:</strong> {{ brief.missing_control }}</p><p><strong>Control:</strong> {{ brief.preventative_control }}</p><p><strong>Uncertainty:</strong> {{ brief.uncertainty }}</p><p><strong>Next checks:</strong> {{ brief.next_checks }}</p><p>Snapshot retrieved {{ case.retrieved_at }}. This brief is an investigation aid, not an approval decision.</p></article>{% endif %}
-<aside class="audit-panel"><h2>🐈 Pawcket</h2><p>{{ pawcket_message }}</p><p class="subtle">Pawcket’s humor targets weak reasoning or suspicious infrastructure, not the Operator.</p><p><a href="{{ url_for('investigation_search', q=case.incident_type) }}">Search related stored evidence</a></p></aside></section>
+<section class="bind-workflow investigation-workspace">
+  <header class="bind-hero investigation-heading">
+    <p class="eyebrow">Incident Case · {{ case.source_organization }}</p>
+    <h1>{{ case.title }}</h1>
+    <p>Historical public Incident Case, not a claim about your local Affected System.</p>
+    <div class="action-row"><a href="{{ url_for('investigation_history') }}">Investigation history</a><a href="{{ url_for('investigation_search') }}">Browse evidence and guidance</a></div>
+  </header>
+
+  <ol class="bind-progress" aria-label="Investigation progress">
+    <li class="{% if stage == 'briefing' %}current{% elif stage != 'briefing' %}complete{% endif %}" {% if stage == 'briefing' %}aria-current="step"{% endif %}><span>01</span>Briefing</li>
+    <li class="{% if stage in ('discovery', 'lead-inspection', 'explanation') %}current{% elif stage in ('control', 'brief-ready', 'complete', 'insufficient-evidence') %}complete{% endif %}" {% if stage in ('discovery', 'lead-inspection', 'explanation') %}aria-current="step"{% endif %}><span>02</span>Evidence</li>
+    <li class="{% if stage == 'control' %}current{% elif stage in ('brief-ready', 'complete') %}complete{% endif %}" {% if stage == 'control' %}aria-current="step"{% endif %}><span>03</span>Assessment</li>
+    <li class="{% if stage in ('brief-ready', 'complete', 'insufficient-evidence') %}current{% endif %}" {% if stage in ('brief-ready', 'complete', 'insufficient-evidence') %}aria-current="step"{% endif %}><span>04</span>Brief</li>
+  </ol>
+
+  <div class="bind-main investigation-task" id="active-investigation-step">
+    {% if error %}<p class="workflow-message error" role="alert">{{ error }}</p>{% endif %}
+    {% if stage == 'briefing' %}
+    <article class="workflow-panel active-task">
+      <p class="eyebrow">Step 1 · Case briefing</p><h2>Understand what changed</h2>
+      <div class="source-fact-grid">
+        <article><span>Triggering change</span><p>{{ case.triggering_change }}</p></article>
+        <article><span>Affected technology</span><p>{{ case.technology }}</p></article>
+        <article><span>Operational impact</span><p>{{ case.impact }}</p></article>
+        <article><span>Source record</span><p>{{ case.source_organization }} · {{ case.published_date }}<br><a href="{{ case.original_url }}" target="_blank" rel="noopener noreferrer">Original source <span aria-hidden="true">↗</span></a></p></article>
+      </div>
+      <form method="post"><input type="hidden" name="run_id" value="{{ run.id }}"><button name="action" value="discover">Continue to evidence</button></form>
+    </article>
+    {% elif stage == 'discovery' %}
+    <article class="workflow-panel active-task">
+      <p class="eyebrow">Step 2 · Evidence discovery</p><h2>Find a credible Evidence Lead</h2>
+      <p>Search reviewed stored records, then inspect the source-backed {{ case.source_organization }} lead. A match is not proof of local exposure.</p>
+      <div class="task-callout"><strong>What to look for</strong><p>{{ case.triggering_change }}</p></div>
+      <div class="action-row"><a class="button button-secondary" href="{{ url_for('investigation_search', source=case.source_organization, incident_type=case.incident_type) }}">Search stored evidence</a><form method="post"><input type="hidden" name="run_id" value="{{ run.id }}"><button name="action" value="inspect">Inspect the {{ case.source_organization }} Evidence Lead</button></form></div>
+    </article>
+    {% elif stage == 'lead-inspection' %}
+    <article class="workflow-panel active-task">
+      <p class="eyebrow">Step 2 · Evidence Lead · {{ case.source_type }}</p><h2>{{ case.cause }}</h2>
+      <p>{{ case.lesson }}</p>
+      <div class="task-callout source-snapshot"><strong>Source snapshot</strong><p>Stored {{ case.retrieved_at }} · Curated verification {{ snapshot.get('verified_at', 'not recorded') }} · <a href="{{ case.original_url }}" target="_blank" rel="noopener noreferrer">Open original source ↗</a></p></div>
+      <form method="post"><input type="hidden" name="run_id" value="{{ run.id }}"><button name="action" value="explain">Ask Pawcket to explain</button></form>
+    </article>
+    {% elif stage == 'explanation' %}
+    <article class="workflow-panel active-task">
+      <p class="eyebrow">Step 2 · Interpret the evidence</p><h2>What does this Evidence Lead support?</h2>
+      <div class="task-callout"><strong>Technical evidence · {{ case.technology }}</strong><p>{{ case.cause }}</p></div>
+      <p class="source-separation"><strong>Plain-language explanation:</strong> {{ pawcket_message }}</p>
+      <form method="post" class="workflow-form"><input type="hidden" name="run_id" value="{{ run.id }}">
+        <label>Evidence strength<select name="lead_strength"><option value="credible">Credible source-backed Incident Case</option><option value="thin">Thin evidence — stop without a finding</option><option value="weak">Weak product or keyword match</option></select></label>
+        <label>What remains uncertain<textarea name="uncertainty">This public Incident Case does not prove the local Affected System is affected.</textarea></label>
+        <button name="action" value="finding">Continue to assessment</button>
+      </form>
+    </article>
+    {% elif stage == 'insufficient-evidence' %}
+    <article class="workflow-panel completion active-task">
+      <p class="eyebrow">Investigation outcome</p><h2>Insufficient evidence</h2>
+      <p>The available lead is related, but it is not enough to support a Risk Finding about the local Affected System.</p>
+      <p>The evidence does not establish safety, exposure, or approval.</p>
+      <div class="task-callout"><strong>Next step</strong><p>Look for a stronger source or a closer match to the proposed IT Change.</p></div>
+      <p><a href="{{ case.original_url }}" target="_blank" rel="noopener noreferrer">Review the original {{ case.source_organization }} source ↗</a></p>
+      <a class="button button-secondary" href="{{ url_for('investigation_search', q=case.incident_type) }}">Search related evidence</a>
+    </article>
+    {% elif stage == 'control' %}
+    <article class="workflow-panel active-task">
+      <p class="eyebrow">Step 3 · Assessment</p><h2>Record the Risk Finding</h2>
+      <p class="finding">{{ run.state['risk_finding'] }}</p>
+      <form method="post" class="workflow-form"><input type="hidden" name="run_id" value="{{ run.id }}"><label>Preventative control<textarea name="preventative_control" maxlength="4000" required>{{ snapshot.get('preventative_control', case.lesson) }}</textarea></label><p class="field-help">Describe a control that could prevent or limit a similar outcome.</p><button name="action" value="control">Set preventative control</button></form>
+    </article>
+    {% elif stage == 'brief-ready' %}
+    <article class="workflow-panel active-task">
+      <p class="eyebrow">Step 4 · Investigation Brief</p><h2>Connect this lesson to proposed work</h2>
+      <p>The brief preserves its source, triggering change, impact, Risk Finding, uncertainty, control, and next checks. It is not an approval decision.</p>
+      <form method="post" class="workflow-form"><input type="hidden" name="run_id" value="{{ run.id }}"><label>Associate with a proposed IT Change<select name="change_ticket" required><option value="">Choose a Change Ticket</option>{% for change in changes %}<option value="{{ change.change_ticket }}">{{ change.change_ticket }} · {{ change.title }} · {{ change.risk_level }} Risk</option>{% endfor %}</select></label><p class="field-help">This records the lesson beside the IT Change. It does not change its Risk Level or Review Status.</p><button name="action" value="brief">Create Investigation Brief</button></form>
+    </article>
+    {% else %}
+    <article class="workflow-panel completion active-task">
+      <p class="eyebrow">Investigation Brief · {{ brief.source_type }}</p><h2>{{ brief.risk_finding }}</h2>
+      <p><strong>Source:</strong> {{ brief.source_organization }} · {{ brief.published_date }} · <a href="{{ brief.source_url }}" target="_blank" rel="noopener noreferrer">Original source ↗</a></p>
+      <div class="source-fact-grid"><article><span>Triggering change</span><p>{{ brief.triggering_change }}</p></article><article><span>Impact</span><p>{{ brief.impact }}</p></article></div>
+      <p><strong>Associated IT Change:</strong> {{ brief.change_ticket }} · {{ brief.associated_change_title }} ({{ brief.associated_change_risk_level }} Risk · {{ brief.associated_change_review_status }})</p>
+      <p><strong>Missing control:</strong> {{ brief.missing_control }}</p><p><strong>Preventative control:</strong> {{ brief.preventative_control }}</p><p><strong>Remaining uncertainty:</strong> {{ brief.uncertainty }}</p><p><strong>Next checks:</strong> {{ brief.next_checks }}</p>
+      <p class="field-help">Snapshot stored {{ case.retrieved_at }}. This Investigation Brief is an aid to review, not an approval decision.</p>
+      <a class="button button-secondary" href="{{ url_for('investigation_history') }}">Back to investigation history</a>
+    </article>
+    {% endif %}
+    {% if supporting_evidence %}
+    <section class="workflow-panel supporting-evidence"><p class="eyebrow">Supporting guidance · Recommended practices</p><h2>Context retained with this investigation</h2><p>These practices support interpretation; they do not establish the incident facts or local exposure.</p>
+      {% for item in supporting_evidence %}<article class="task-callout"><h3>{{ item.source_organization }} · {{ item.title }}</h3><p>{{ item.lesson }}</p><details><summary>Ask Pawcket how this guidance helps</summary><p>{{ item.explanation }}</p></details><p><a href="{{ item.original_url }}" target="_blank" rel="noopener noreferrer">Original guidance ↗</a> · Snapshot stored {{ item.retrieved_at }}</p></article>{% endfor %}
+    </section>
+    {% endif %}
+  </div>
+
+  {% with pawcket_stage=stage, pawcket_message=pawcket_message, error=error %}{% include '_pawcket.html' %}{% endwith %}
+</section>
 {% endblock %}

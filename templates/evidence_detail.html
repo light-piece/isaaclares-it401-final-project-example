@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}{{ case.title }} · Evidence · InfraRisk Analyzer{% endblock %}
+{% block content %}
+{% set evidence = snapshot|default({}, true) %}
+{% set is_incident = case.source_type == 'Incident Evidence' %}
+{% set source_url = evidence.get('original_url', case.original_url) %}
+{% set review_status = evidence.get('review_status', case.review_status) %}
+{% macro fact(label, value) %}
+  <div><dt>{{ label }}</dt><dd>{{ value|default('Not recorded', true) }}</dd></div>
+{% endmacro %}
+<section class="bind-workflow evidence-workspace">
+  <header class="bind-hero search-heading">
+    <a href="{{ url_for('investigation_search', q=q|default('', true)) }}">← Back to search</a>
+    <p class="eyebrow">Evidence Lead · {{ case.source_type }}</p>
+    <h1>{{ evidence.get('title', case.title) }}</h1>
+    <p>{{ evidence.get('source_organization', case.source_organization) }} · {{ evidence.get('document_format') or 'Document format not recorded' }}</p>
+    <p class="bind-boundary">{% if is_incident %}Historical Incident Evidence supports learning from a documented incident.{% else %}{{ case.source_type }} provides supporting context for an investigation.{% endif %} A source match does not establish local exposure or approve a production IT Change.</p>
+  </header>
+
+  <div class="search-results evidence-sections">
+    {% if match_reason|default('') %}
+    <aside class="workflow-panel" aria-label="Search match context">
+      <p class="match-reason"><span>Why this matched</span>{{ match_reason }}</p>
+      <p class="field-help">Relevance is an Evidence Lead, not proof that your Affected System has the same condition.</p>
+    </aside>
+    {% endif %}
+
+    <article class="workflow-panel" aria-labelledby="source-attribution-heading">
+      <p class="eyebrow">Retained source snapshot</p>
+      <h2 id="source-attribution-heading">Source attribution and review</h2>
+      <dl class="evidence-facts">
+        {{ fact('Source organization', evidence.get('source_organization', case.source_organization)) }}
+        {{ fact('Evidence purpose', evidence.get('source_type', case.source_type)) }}
+        {{ fact('Document format', evidence.get('document_format')) }}
+        {{ fact('Publication date', evidence.get('published_date', case.published_date)) }}
+        {{ fact('Snapshot stored at', evidence.get('retrieved_at', case.retrieved_at)) }}
+        {{ fact('Curated source verification', evidence.get('verified_at')) }}
+        {{ fact('Source availability', evidence.get('availability', case.availability)) }}
+        {{ fact('Review status', review_status|replace('-', ' ')|title) }}
+        {{ fact('Attribution and summary reviewed', 'Yes' if evidence.get('reviewed', case.reviewed) else 'Not recorded as reviewed') }}
+        {% if evidence.get('accepted_at') %}{{ fact('Accepted at', evidence.get('accepted_at')) }}{% endif %}
+      </dl>
+      {% if review_status == 'accepted' %}
+      <p class="task-callout">Accepted for educational use after attribution and summary review. Acceptance does not verify local exposure or authorize an IT Change.</p>
+      {% else %}
+      <p class="task-callout">This snapshot is not recorded as accepted for educational use. Review status is separate from the source’s publication and availability.</p>
+      {% endif %}
+      {% if evidence.get('source_error', case.source_error) %}<p><strong>Source availability note:</strong> {{ evidence.get('source_error', case.source_error) }}</p>{% endif %}
+      {% if source_url %}<p><a href="{{ source_url }}" target="_blank" rel="noopener noreferrer">Original source <span aria-hidden="true">↗</span></a></p>{% endif %}
+      <p class="field-help">This is a curated summary stored locally, not a live fetch or a full copy of the source. The original source may have changed since verification.</p>
+    </article>
+
+    <article class="workflow-panel" aria-labelledby="source-facts-heading">
+      <p class="eyebrow">Source facts · Educational adaptation</p>
+      <h2 id="source-facts-heading">{{ 'What happened in the incident' if is_incident else 'What the guidance covers' }}</h2>
+      <dl class="evidence-facts evidence-facts-long">
+        {{ fact('Incident type' if is_incident else 'Operational topic', evidence.get('incident_type', case.incident_type)) }}
+        {{ fact('Affected technology' if is_incident else 'Technology and scope', evidence.get('technology', case.technology)) }}
+        {{ fact('Triggering change' if is_incident else 'Operational context', evidence.get('triggering_change', case.triggering_change)) }}
+        {{ fact('Operational impact' if is_incident else 'Operational relevance', evidence.get('impact', case.impact)) }}
+        {{ fact('Technical cause' if is_incident else 'Practice and rationale', evidence.get('cause', case.cause)) }}
+        {{ fact('Operational lesson' if is_incident else 'Recommended practice', evidence.get('lesson', case.lesson)) }}
+      </dl>
+      {% if not is_incident %}<p class="field-help">Guidance describes operational practices; it does not establish that a specific incident occurred.</p>{% endif %}
+    </article>
+
+    <article class="workflow-panel" aria-labelledby="pawcket-explanation-heading">
+      <p class="eyebrow">Interpretation · Separate from source facts</p>
+      <h2 id="pawcket-explanation-heading">Pawcket’s plain-language explanation</h2>
+      <p class="source-separation">{{ evidence.get('explanation') or 'No plain-language explanation is stored with this snapshot.' }}</p>
+      <p class="field-help">An educational explanation of the retained evidence, not a quotation from the source or an approval decision. Check the source facts before applying the lesson to a proposed IT Change.</p>
+    </article>
+
+    {% if guidance|default([]) %}
+    <section class="workflow-panel" aria-labelledby="supporting-guidance-heading">
+      <h2 id="supporting-guidance-heading">Supporting Industry Guidance</h2>
+      <p>Use these operational practices to inform your next checks.</p>
+      {% for item in guidance %}
+      <article class="task-callout">
+        <h3>{{ item.title }}</h3>
+        <p>{{ item.source_organization }} · Industry Guidance</p>
+        <p>{{ item.lesson }}</p>
+        {% if item.original_url %}<a href="{{ item.original_url }}" target="_blank" rel="noopener noreferrer">Open original guidance <span aria-hidden="true">↗</span></a>{% endif %}
+        {% if active_run|default(none) %}
+        <form method="post" action="{{ url_for('attach_investigation_evidence', run_id=active_run) }}">
+          <input type="hidden" name="case_id" value="{{ item.id }}">
+          <button class="button button-secondary" type="submit">Attach guidance: {{ item.title }}</button>
+        </form>
+        {% endif %}
+      </article>
+      {% endfor %}
+      {% if not active_run|default(none) %}<p>Start an Incident Case to attach guidance.</p>{% endif %}
+    </section>
+    {% endif %}
+
+    <section class="workflow-panel" aria-labelledby="evidence-action-heading">
+      <h2 id="evidence-action-heading">{{ 'Investigate this Incident Case' if is_incident else 'Use this guidance' }}</h2>
+      {% if is_incident %}
+      <p>Follow the source evidence, identify remaining uncertainty, and prepare an Investigation Brief.</p>
+      <form method="post" action="{{ url_for('start_investigation', case_id=case.id) }}">
+        <button class="button" type="submit">Start investigation</button>
+      </form>
+      {% elif active_run|default(none) %}
+      <p>Retain this guidance as supporting evidence in your active investigation.</p>
+      <form method="post" action="{{ url_for('attach_investigation_evidence', run_id=active_run) }}">
+        <input type="hidden" name="case_id" value="{{ case.id }}">
+        <button class="button" type="submit">Attach guidance to investigation</button>
+      </form>
+      {% else %}
+      <p>Start an Incident Case to attach guidance.</p>
+      {% endif %}
+      <div class="action-row"><a class="button button-secondary" href="{{ url_for('investigation_search', q=q|default('', true)) }}">Back to search</a></div>
+    </section>
+  </div>
+</section>
+{% endblock %}

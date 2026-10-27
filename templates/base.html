@@ -6,6 +6,7 @@
     <meta name="description" content="InfraRisk Analyzer demonstration change-risk review board for proposed IT changes.">
     <title>{% block title %}InfraRisk Analyzer{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='evidence.css') }}">
 </head>
 <body class="no-js">
     <header class="site-header">
@@ -21,12 +22,12 @@
             <span>InfraRisk Analyzer</span>
         </a>
         <nav aria-label="Primary navigation">
-            <a href="{{ url_for('index') }}">Home</a>
-            <a href="{{ url_for('investigations') }}">Investigations</a>
-            <a href="{{ url_for('explore') }}">Change Review Board</a>
-            <a href="{{ url_for('external_intelligence_review') }}">External Intelligence Review</a>
-            <a href="{{ url_for('saved_reviews') }}">Saved Reviews</a>
-            <a href="{{ url_for('bind_remediation') }}">BIND Remediation Lab</a>
+            <a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Home</a>
+            <a href="{{ url_for('investigation_search') }}" {% if request.endpoint in ('investigations', 'investigation_search', 'investigate_case', 'import_investigation', 'review_investigation', 'evidence_detail', 'investigation_history', 'resume_investigation', 'start_investigation', 'attach_investigation_evidence') %}aria-current="page"{% endif %}>Investigations</a>
+            <a href="{{ url_for('explore') }}" {% if request.endpoint == 'explore' %}aria-current="page"{% endif %}>Change Review Board</a>
+            <a href="{{ url_for('external_intelligence_review') }}" {% if request.endpoint in ('external_intelligence_review', 'bind_intelligence') %}aria-current="page"{% endif %}>External Intelligence Review</a>
+            <a href="{{ url_for('saved_reviews') }}" {% if request.endpoint in ('saved_reviews', 'start_bind_review', 'saved_review_detail', 'edit_saved_review', 'delete_saved_review', 'resume_saved_review') %}aria-current="page"{% endif %}>Saved Reviews</a>
+            <a href="{{ url_for('bind_remediation') }}" {% if request.endpoint in ('bind_remediation', 'bind_remediation_action') %}aria-current="page"{% endif %}>BIND Remediation Lab</a>
         </nav>
     </header>
 

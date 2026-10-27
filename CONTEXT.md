@@ -116,6 +116,18 @@ _Avoid_: Free-form command, production automation
 The workspace where an Operator compares proposed IT Changes, filters them by Risk Level and Change Type, and reviews mitigations before escalation.
 _Avoid_: Dashboard, explore page, approval board
 
+**Reviewed Evidence**:
+Source material accepted for educational use after its attribution and summary have been checked. Acceptance does not establish that a proposed IT Change or local Affected System is affected.
+_Avoid_: Verified local exposure, approved change
+
+**Industry Guidance**:
+Source-attributed operational practices that help interpret an Incident Case or prepare a Change-Risk Review. Industry Guidance does not describe a specific incident unless the source explicitly documents one.
+_Avoid_: Incident Case, proof of failure
+
+**Research**:
+Source-attributed findings from a documented study or technical investigation that inform a Change-Risk Review. Research remains subject to its stated scope and limitations.
+_Avoid_: Incident Case, universal proof
+
 ## Product Language
 
 - Application name: **InfraRisk Analyzer**

@@ -276,7 +276,9 @@ concepts rather than requiring students to use the exact wording in the guide.
 
 ## A4 retrieval and investigation
 
-A4 searches reviewed, stored Incident Cases and—when no Incident Case-only
+A4 opens a reviewed library with source material from AWS, Cloudflare, IBM,
+and Splunk. It searches stored Incident Cases, Industry Guidance, Research,
+and—when no source-only
 filter is selected—stored Change-Risk Reviews. Search supports keyword queries,
 source organization, source type, incident type, technology, relevance/newest/
 oldest/title sorting, ten-record pagination, and clear no-results guidance.
@@ -286,12 +288,41 @@ incident-type, and evidence-text matches. Change-Risk Review description matches
 receive a bounded repeated-term boost to make ties deterministic. Each result
 shows why it matched, and each search writes best-effort Search Telemetry.
 
-The source-backed workflow starts from the curated AWS Incident Case, reveals
+The source-backed workflow offers three distinct Incident Cases: the April 2011
+AWS EBS disruption, February 2017 AWS S3 disruption, and June 2022 Cloudflare
+outage. IBM shared-responsibility documentation and Splunk post-incident review
+documentation supply supporting Industry Guidance. Evidence details distinguish
+source facts, publication date, local snapshot storage time, curated verification
+date, document format, and Pawcket's interpretation. These summaries are curated
+adaptations, not live page fetches or full source copies.
+
+The workflow reveals
 one investigation step at a time, lets Pawcket explain the technical evidence,
 blocks weak Evidence Leads from becoming Risk Findings, and produces an
 Investigation Brief with source, uncertainty, missing control, and next checks.
 It never treats a public incident as proof of local exposure or as production
 approval authority.
+
+Operators can attach guidance and return to multiple investigations through
+**Investigation history**. Progress and exact evidence copies are stored in the
+database; a signed browser cookie identifies that browser's history. Clearing
+the cookie loses access to its history. The cookie uses Flask's default 31-day
+permanent-session lifetime; no account or cross-device identity is provided.
+Completed briefs retain their original evidence even after a source update.
+
+**Source review queue** stages replacements without changing accepted evidence.
+Review the full summary and attribution before accepting or rejecting a specific
+revision. Pending or rejected material cannot start a normal investigation.
+The initial checked-in catalog has been verified for educational use; browsing
+publishes missing catalog entries without overriding existing review decisions.
+The featured case's former mixed S3/EBS attribution is corrected in the library;
+previously saved briefs keep their recorded attribution.
+
+For an existing database, run `flask --app app init-db` before starting this
+version to add the evidence-revision and investigation-run tables. Existing
+source and brief tables are preserved. The testing profile initializes these
+tables automatically; use a file-backed SQLite override for a demonstration
+that survives server restarts.
 
 The data model and five-query evaluation are documented in
 [`docs/a4/data-model.md`](docs/a4/data-model.md) and
@@ -299,7 +330,7 @@ The data model and five-query evaluation are documented in
 
 ### A4 evidence
 
-![A4 search form and stored result](docs/screenshots/a4-search-results.png)
+![Reviewed evidence library across four organizations](docs/screenshots/a4-evidence-library-desktop.png)
 
 ![A4 no-results and filter state](docs/screenshots/a4-no-results.png)
 

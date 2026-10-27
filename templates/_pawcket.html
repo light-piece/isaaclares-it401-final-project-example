@@ -1,0 +1,31 @@
+<details class="pawcket-card" open data-expression="{% if error %}skeptical{% elif pawcket_stage in ('complete', 'brief-ready') %}pleased{% elif pawcket_stage in ('explanation', 'lead-inspection', 'control') %}thinking{% else %}curious{% endif %}">
+  <summary aria-label="Toggle Pawcket's investigation hint">
+    <span class="pawcket-art" aria-hidden="true">
+      <svg viewBox="0 0 240 190" role="img" aria-labelledby="pawcket-title">
+        <title id="pawcket-title">Pawcket, an orange network-professor cat</title>
+        <ellipse cx="123" cy="169" rx="77" ry="10" fill="rgba(0,0,0,.24)"/>
+        <path class="pawcket-tail" d="M176 143c39 8 46-22 32-36-9-8-21-1-18 8 2 6 10 6 12 1"/>
+        <path class="pawcket-body" d="M73 157c-10-26-7-56 8-76 11-15 29-23 48-22 33 1 56 27 56 62v38H73Z"/>
+        <path class="pawcket-ear" d="m70 72 5-48 37 30m18 0 39-30 3 54"/>
+        <path class="pawcket-face" d="M70 77c0-35 24-57 54-57 33 0 56 23 56 59 0 35-23 57-56 57S70 113 70 77Z"/>
+        <path class="pawcket-ear-inner" d="m81 60 1-22 19 17m52 0 20-18 1 27"/>
+        <path class="pawcket-glasses" d="M82 77h38m10 0h39m-51-3 10 1"/>
+        <ellipse class="pawcket-eye" cx="101" cy="81" rx="4" ry="6"/><ellipse class="pawcket-eye" cx="150" cy="81" rx="4" ry="6"/>
+        <path class="pawcket-muzzle" d="M117 96q8-7 16 0l-8 7Z"/><path class="pawcket-mouth" d="M125 103q-8 10-15 2m15-2q8 10 15 2"/>
+        <path class="pawcket-whiskers" d="m76 96-27-6m28 13-28 5m100-12 27-6m-27 13 28 5"/>
+        <path class="pawcket-coat" d="M89 147q-16 15-5 23 10 5 22-11m43-12q16 15 5 23-10 5-22-11"/>
+        <path class="pawcket-collar" d="M86 132q38 20 76 0l5 14q-43 25-86 0Z"/><circle cx="126" cy="148" r="5" fill="#ffc64a"/>
+        <path class="pawcket-book" d="M24 128q20-10 39 0v35q-19-10-39 0Zm39 0q20-10 39 0v35q-19-10-39 0Z"/>
+        <path class="pawcket-book-lines" d="M32 137q12-5 22 0m-22 8q12-5 22 0m18-8q12-5 22 0m-22 8q12-5 22 0"/>
+      </svg>
+    </span>
+    <span class="pawcket-summary"><span class="eyebrow">Pawcket · Network professor</span><strong>Pawcket has a hint</strong><span>Tap or press Enter to show or hide it</span><span class="pawcket-toggle-cue" aria-hidden="true">⌄</span></span>
+  </summary>
+  <div class="pawcket-note">
+    <p>{{ pawcket_message }}</p>
+    <details class="pawcket-more"><summary>Ask Pawcket for one more hint</summary>
+      <p>{% if pawcket_stage == 'briefing' %}Trace the triggering change into its dependency. Check what failed before choosing a control.{% elif pawcket_stage == 'discovery' %}Read the match reason and source type before opening a result. Matching words explain retrieval, not causation.{% elif pawcket_stage == 'lead-inspection' %}Compare the cause with the original source and verification date. Keep the public incident separate from local system evidence.{% elif pawcket_stage == 'explanation' %}Write down what the source supports, then name what you still cannot infer about the local system.{% elif pawcket_stage == 'insufficient-evidence' %}Stop where the evidence stops. A missing link is a next check, not permission to guess.{% elif pawcket_stage == 'control' %}Make the control observable: say what to measure before the change and what threshold triggers rollback.{% elif pawcket_stage == 'brief-ready' %}Connect the lesson to the selected IT Change, and keep the source, uncertainty, and next checks visible.{% elif pawcket_stage == 'complete' %}The brief is strongest when another Operator can follow its source and repeat its next checks.{% else %}Name the change and follow its dependencies before drawing a conclusion.{% endif %}</p>
+    </details>
+    <span>Grounded in this investigation step and its source evidence.</span>
+  </div>
+</details>

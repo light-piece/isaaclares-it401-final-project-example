@@ -26,8 +26,8 @@ def test_homepage_introduces_infrarisk_analyzer(client):
 
     assert response.status_code == 200
     assert b"InfraRisk Analyzer" in response.data
-    assert b"Review infrastructure changes before they become outages." in response.data
-    assert b"Review Change Risk" in response.data
+    assert b"Investigate real outages. Prepare safer infrastructure changes." in response.data
+    assert b"Start an Investigation" in response.data
     assert b"Risk signals" in response.data
     assert b"Rollback readiness" in response.data
     assert b"Review metadata" in response.data

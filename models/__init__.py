@@ -114,7 +114,7 @@ class AuditEvent(db.Model):
 
 
 class IncidentCase(db.Model):
-    """A reviewed historical public record, deliberately separate from an IT Change."""
+    """Curated source material; only Incident Evidence starts an Incident Case."""
 
     __tablename__ = "incident_cases"
 
@@ -136,6 +136,33 @@ class IncidentCase(db.Model):
     review_status = db.Column(db.String(30), nullable=False, default="pending-review", index=True)
     availability = db.Column(db.String(30), nullable=False, default="snapshot")
     source_error = db.Column(db.Text, nullable=True)
+
+
+class EvidenceRevision(db.Model):
+    """An immutable source payload with a separate publication decision."""
+
+    __tablename__ = "evidence_revisions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    incident_case_id = db.Column(db.Integer, db.ForeignKey("incident_cases.id"), nullable=False, index=True)
+    payload = db.Column(db.JSON, nullable=False)
+    review_status = db.Column(db.String(30), nullable=False, default="pending-review", index=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
+    case = db.relationship("IncidentCase")
+
+
+class InvestigationRun(db.Model):
+    """Browser-owned progress and the exact evidence used by one investigation."""
+
+    __tablename__ = "investigation_runs"
+
+    id = db.Column(db.String(36), primary_key=True)
+    browser_id = db.Column(db.String(36), nullable=False, index=True)
+    incident_case_id = db.Column(db.Integer, db.ForeignKey("incident_cases.id"), nullable=False)
+    state = db.Column(db.JSON, nullable=False)
+    started_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now)
+    case = db.relationship("IncidentCase")
 
 
 class SearchTelemetry(db.Model):

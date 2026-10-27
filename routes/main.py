@@ -42,10 +42,8 @@ from services.nvd_service import (
     NvdService,
     NvdSourceError,
 )
-from services.incident_investigation import (
-    IncidentImportError, IncidentInvestigationService, SOURCE_OPTIONS, SOURCE_TYPE_OPTIONS, SORT_OPTIONS, TYPE_OPTIONS, pawcket,
-)
-from models import IncidentCase, InvestigationBrief
+from services.incident_investigation import IncidentInvestigationService
+from routes.incident_evidence import register_incident_routes
 
 
 RISK_RANK = {"High": 0, "Medium": 1, "Low": 2}
@@ -207,138 +205,7 @@ def register_routes(app):
             variant = "A"
         return render_template("investigation_prototype.html", variant=variant)
 
-    @app.route("/investigations", methods=("GET", "POST"))
-    def investigations():
-        service = app.extensions["incident_investigation_service"]
-        if request.method == "POST":
-            case = service.ensure_aws_case()
-            session["investigation"] = {"case_id": case.id, "stage": "briefing"}
-            return redirect(url_for("investigations"), code=303)
-        state = session.get("investigation")
-        case = db.session.get(IncidentCase, state["case_id"]) if state else None
-        return render_template("investigations.html", case=case, state=state, pawcket_message=pawcket("briefing"))
-
-    @app.route("/investigations/import", methods=("GET", "POST"))
-    def import_investigation():
-        service = app.extensions["incident_investigation_service"]
-        if request.method == "GET":
-            return render_template("investigation_import.html", case=None, error=None)
-        if request.form.get("source", "AWS").strip().upper() != "AWS":
-            return render_template("investigation_import.html", case=None, error="Only the curated AWS source is available in this release."), 422
-        try:
-            case = service.import_aws_case()
-        except (IncidentImportError, ValueError) as exc:
-            return render_template("investigation_import.html", case=None, error=str(exc)), 503
-        return render_template("investigation_import.html", case=case, error=None)
-
-    @app.post("/investigations/<int:case_id>/review")
-    def review_investigation(case_id):
-        case = db.session.get(IncidentCase, case_id)
-        if case is None:
-            abort(404)
-        try:
-            app.extensions["incident_investigation_service"].review_case(case, request.form.get("decision", ""))
-        except (IncidentImportError, ValueError) as exc:
-            return render_template("investigation_import.html", case=case, error=str(exc)), 422
-        return redirect(url_for("investigations"), code=303)
-
-    @app.get("/investigations/search")
-    def investigation_search():
-        service = app.extensions["incident_investigation_service"]
-        original_query = request.args.get("q", "")
-        source = request.args.get("source", "").strip()
-        source_type = request.args.get("source_type", "").strip()
-        incident_type = request.args.get("incident_type", "").strip()
-        technology = request.args.get("technology", "").strip()
-        sort = request.args.get("sort", "relevance").strip()
-        try:
-            page = int(request.args.get("page", "1"))
-            result = service.search(original_query, source, incident_type, technology, sort, page, source_type=source_type)
-        except (ValueError, TypeError) as exc:
-            abort(400, description=str(exc))
-        except (SQLAlchemyError, RuntimeError):
-            db.session.rollback()
-            return render_template(
-                "investigation_search.html",
-                search=None,
-                sources=SOURCE_OPTIONS,
-                source_types=SOURCE_TYPE_OPTIONS,
-                types=TYPE_OPTIONS,
-                sorts=SORT_OPTIONS,
-                values=request.args,
-                message="The search could not be completed. Stored investigation data is still available; please try again.",
-            ), 503
-        if not result.normalized_query and not any((source, source_type, incident_type, technology)):
-            return render_template("investigation_search.html", search=None, sources=SOURCE_OPTIONS, source_types=SOURCE_TYPE_OPTIONS, types=TYPE_OPTIONS, sorts=SORT_OPTIONS, values=request.args, message="Enter a search term or choose a filter to browse reviewed Incident Cases."), 400
-        telemetry_ok = service.record_search(original_query, result.page, result.total, source=source, source_type=source_type, incident_type=incident_type, technology=technology, sort=sort)
-        return render_template("investigation_search.html", search=result, sources=SOURCE_OPTIONS, source_types=SOURCE_TYPE_OPTIONS, types=TYPE_OPTIONS, sorts=SORT_OPTIONS, values=request.args, telemetry_ok=telemetry_ok)
-
-    @app.route("/investigations/<int:case_id>", methods=("GET", "POST"))
-    def investigate_case(case_id):
-        case = db.session.get(IncidentCase, case_id)
-        if case is None:
-            abort(404)
-        state = session.get("investigation", {"case_id": case.id, "stage": "briefing"})
-        if state.get("case_id") != case.id:
-            state = {"case_id": case.id, "stage": "briefing"}
-        stage = state.get("stage", "briefing")
-        if request.method == "POST":
-            action = request.form.get("action")
-            if action == "discover":
-                stage = "discovery"
-            elif action == "inspect" and stage == "discovery":
-                stage = "lead-inspection"
-                app.extensions["incident_investigation_service"].record_activity(case.id, "lead-inspected")
-            elif action == "explain" and stage == "lead-inspection":
-                stage = "explanation"
-            elif action == "finding":
-                if request.form.get("lead_strength") == "weak":
-                    return render_template("investigate_case.html", case=case, stage="explanation", changes=load_it_changes(app.config["DATA_DIR"]), pawcket_message=pawcket("finding", weak=True), error="A weak product match cannot become a Risk Finding."), 422
-                elif request.form.get("lead_strength") == "thin" and stage == "explanation":
-                    state["outcome"] = "insufficient-evidence"
-                    stage = "insufficient-evidence"
-                    app.extensions["incident_investigation_service"].record_activity(case.id, "insufficient-evidence")
-                else:
-                    state["risk_finding"] = "A network change can isolate dependent nodes when the redundant path lacks validated capacity."
-                    state["uncertainty"] = request.form.get("uncertainty", "This public Incident Case does not prove the local Affected System is affected.").strip()
-                    stage = "control"
-                    app.extensions["incident_investigation_service"].record_activity(case.id, "finding-connected")
-            elif action == "control":
-                state["preventative_control"] = request.form.get("preventative_control", "Validate redundant-path capacity, stage traffic shifts, and define rollback thresholds.").strip()
-                stage = "brief-ready"
-            elif action == "brief" and stage == "brief-ready":
-                changes = load_it_changes(app.config["DATA_DIR"])
-                selected_change = next((change for change in changes if change.change_ticket == request.form.get("change_ticket")), None)
-                if selected_change is None:
-                    return render_template("investigate_case.html", case=case, stage=stage, changes=changes, pawcket_message=pawcket("control"), error="Choose an existing proposed IT Change before creating the brief."), 422
-                brief = InvestigationBrief(
-                    incident_case_id=case.id,
-                    risk_finding=state["risk_finding"],
-                    uncertainty=state["uncertainty"],
-                    preventative_control=state["preventative_control"],
-                    missing_control="Validated redundant-path capacity and a staged traffic-shift control were missing.",
-                    next_checks="Measure redundant-path capacity; rehearse staged traffic movement; verify rollback before the primary path changes.",
-                    source_organization=case.source_organization,
-                    source_type=case.source_type,
-                    source_url=case.original_url,
-                    published_date=case.published_date,
-                    triggering_change=case.triggering_change,
-                    impact=case.impact,
-                    change_ticket=selected_change.change_ticket,
-                    associated_change_title=selected_change.title,
-                    associated_change_risk_level=selected_change.risk_level,
-                    associated_change_review_status=selected_change.review_status,
-                )
-                db.session.add(brief)
-                if not commit_database_changes():
-                    return render_template("investigate_case.html", case=case, stage=stage, changes=changes, pawcket_message=pawcket("control"), error=DATABASE_RECOVERY_MESSAGE), 503
-                state["brief_id"] = brief.id; stage = "complete"
-                app.extensions["incident_investigation_service"].record_activity(case.id, "brief-created")
-            state["stage"] = stage; session["investigation"] = state; session.modified = True
-            return redirect(url_for("investigate_case", case_id=case.id), code=303)
-        brief = db.session.get(InvestigationBrief, state.get("brief_id")) if state.get("brief_id") else None
-        message_stage = "control" if stage in ("brief-ready", "complete") else "explanation" if stage in ("lead-inspection", "explanation", "insufficient-evidence") else "briefing"
-        return render_template("investigate_case.html", case=case, stage=stage, brief=brief, changes=load_it_changes(app.config["DATA_DIR"]), pawcket_message=pawcket(message_stage))
+    register_incident_routes(app, load_it_changes)
 
     @app.route("/explore")
     def explore():

@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}Evidence temporarily unavailable · InfraRisk Analyzer{% endblock %}
+{% block content %}
+<section class="bind-workflow evidence-workspace"><header class="bind-hero search-heading"><p class="eyebrow">Temporary storage problem</p><h1>Your investigation could not be saved</h1><p class="workflow-message error" role="alert">The operation could not be completed. Previously saved progress and accepted evidence are unchanged. Please try again.</p><div class="action-row"><a class="button" href="{{ url_for('investigation_history') }}">Return to saved investigations</a><a href="{{ url_for('investigation_search') }}">Browse reviewed evidence</a></div></header></section>
+{% endblock %}

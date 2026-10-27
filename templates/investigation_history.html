@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Investigation history · InfraRisk Analyzer{% endblock %}
+{% block content %}
+<section class="bind-workflow evidence-workspace">
+  <header class="bind-hero search-heading">
+    <p class="eyebrow">Investigations · Saved progress</p>
+    <h1>Investigation history</h1>
+    <p>Resume an investigation or revisit a completed Investigation Brief.</p>
+    <p class="bind-boundary">Completed investigations preserve educational conclusions. They do not approve production IT Changes or establish local exposure.</p>
+    <div class="action-row"><a class="button button-secondary" href="{{ url_for('investigation_search', q=q|default('', true)) }}">Search reviewed evidence</a></div>
+  </header>
+
+  <div class="search-results-heading">
+    <h2>Saved investigations</h2>
+    <p>Includes completed investigations and work in progress.</p>
+  </div>
+  <div class="search-results">
+    {% for run in runs %}
+    {% set stage = (run.state or {}).get('stage', 'briefing') %}
+    <article class="workflow-panel lead-card history-card" aria-labelledby="run-title-{{ run.id }}">
+      <div class="lead-meta">
+        <span>{{ run.case.source_organization }}</span>
+        <span>{% if stage == 'complete' %}Completed{% elif stage == 'insufficient-evidence' %}Insufficient evidence{% else %}In progress{% endif %}</span>
+      </div>
+      <h3 id="run-title-{{ run.id }}">{{ run.case.title }}</h3>
+      <p><strong>Stage:</strong> {{ stage|replace('-', ' ')|title }}</p>
+      <dl class="evidence-facts">
+        <div><dt>Last updated</dt><dd>{% if run.updated_at %}<time datetime="{{ run.updated_at.isoformat() }}">{{ run.updated_at.strftime('%Y-%m-%d %H:%M') }} UTC</time>{% else %}Not recorded{% endif %}</dd></div>
+        <div><dt>Started</dt><dd>{% if run.started_at %}<time datetime="{{ run.started_at.isoformat() }}">{{ run.started_at.strftime('%Y-%m-%d %H:%M') }} UTC</time>{% else %}Not recorded{% endif %}</dd></div>
+      </dl>
+      <div class="action-row">
+        <a class="button{% if stage in ('complete', 'insufficient-evidence') %} button-secondary{% endif %}" href="{{ url_for('resume_investigation', run_id=run.id) }}" aria-describedby="run-title-{{ run.id }}">{% if stage == 'complete' %}View Investigation Brief{% elif stage == 'insufficient-evidence' %}Review investigation outcome{% else %}Resume investigation{% endif %}</a>
+      </div>
+    </article>
+    {% else %}
+    <article class="workflow-panel empty-state">
+      <h2>No investigations yet</h2>
+      <p>Find reviewed Incident Evidence and start an investigation to save your progress here.</p>
+      <a class="button" href="{{ url_for('investigation_search', q=q|default('', true)) }}">Find an Incident Case</a>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

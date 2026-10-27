@@ -1,7 +1,69 @@
 {% extends "base.html" %}
 {% block title %}Search Incident Cases · InfraRisk Analyzer{% endblock %}
 {% block content %}
-<section class="bind-workflow"><div class="bind-hero"><p class="eyebrow">Evidence discovery</p><h1>Search stored Incident Cases</h1><p>Searches read reviewed snapshots only; they do not call external sources.</p></div>
-<form class="workflow-panel workflow-form" method="get"><label>Keyword or phrase<input name="q" value="{{ values.get('q', '') }}"></label><label>Source organization<select name="source"><option value="">All sources</option>{% for option in sources %}<option {% if values.get('source') == option %}selected{% endif %}>{{ option }}</option>{% endfor %}</select></label><label>Source type<select name="source_type"><option value="">All source types</option>{% for option in source_types %}<option {% if values.get('source_type') == option %}selected{% endif %}>{{ option }}</option>{% endfor %}</select></label><label>Incident type<select name="incident_type"><option value="">All types</option>{% for option in types %}<option {% if values.get('incident_type') == option %}selected{% endif %}>{{ option }}</option>{% endfor %}</select></label><label>Technology<input name="technology" value="{{ values.get('technology', '') }}"></label><label>Sort<select name="sort">{% for option in sorts %}<option value="{{ option }}" {% if values.get('sort', 'relevance') == option %}selected{% endif %}>{{ option|title }}</option>{% endfor %}</select></label><button>Search evidence</button></form>
-{% if message %}<p class="workflow-message error">{{ message }}</p>{% elif search %}<p class="workflow-message">{{ search.total }} result{{ '' if search.total == 1 else 's' }} · page {{ search.page }} of {{ search.pages }}{% if not telemetry_ok %}. Search telemetry was unavailable; your results are still here.{% endif %}</p>{% for result in search.results %}<article class="workflow-panel"><p class="eyebrow">{{ result.record_type }}{% if result.record_type == 'Incident Case' %} · {{ result.record.source_type }} · {{ result.record.source_organization }}{% endif %}</p><h2>{{ result.record.title }}</h2><p>{{ result.match_reason }}</p>{% if result.record_type == 'Incident Case' %}<p>{{ result.record.impact }}</p><a class="button" href="{{ url_for('investigate_case', case_id=result.record.id) }}">Inspect Evidence Lead</a>{% else %}<p>{{ result.record.description }}</p><a class="button" href="{{ url_for('saved_review_detail', review_id=result.record.id) }}">Open Change-Risk Review</a>{% endif %}</article>{% else %}<article class="workflow-panel"><h2>No reviewed Incident Cases matched</h2><p>Broaden the query or remove a filter. An empty result does not establish safety.</p></article>{% endfor %}{% if search.pages > 1 %}<p>{% for number in range(1, search.pages + 1) %}<a href="{{ url_for('investigation_search', q=values.get('q',''), source=values.get('source',''), source_type=values.get('source_type',''), incident_type=values.get('incident_type',''), technology=values.get('technology',''), sort=values.get('sort','relevance'), page=number) }}">{{ number }}</a> {% endfor %}</p>{% endif %}{% endif %}</section>
+<section class="bind-workflow search-workspace">
+  <header class="bind-hero search-heading">
+    <p class="eyebrow">Investigations · Evidence discovery</p>
+    <h1>Search reviewed evidence</h1>
+    <p>Browse Incident Cases, Industry Guidance, Research, and stored Change Reviews.</p>
+    <div class="action-row"><a href="{{ url_for('investigation_history') }}">Investigation history</a><a href="{{ url_for('import_investigation') }}">Source review queue</a></div>
+    <p class="bind-boundary">Searches read stored snapshots only; they do not call external sources or establish local exposure.</p>
+  </header>
+
+  <form class="workflow-panel search-form" method="get" role="search">
+    <label class="search-query">Keyword or phrase
+      <input name="q" value="{{ values.get('q', '') }}" placeholder="Try “network traffic”" autocomplete="off">
+    </label>
+    <div class="search-common-filters">
+      <label>Source organization
+        <select name="source"><option value="">All sources</option>{% for option in sources %}<option value="{{ option }}" {% if values.get('source') == option %}selected{% endif %}>{{ option }}</option>{% endfor %}</select>
+      </label>
+      <label>Incident type
+        <select name="incident_type"><option value="">All types</option>{% for option in types %}<option value="{{ option }}" {% if values.get('incident_type') == option %}selected{% endif %}>{{ option }}</option>{% endfor %}</select>
+      </label>
+    </div>
+    <details class="more-filters" {% if values.get('source_type') or values.get('technology') or values.get('sort', 'relevance') != 'relevance' %}open{% endif %}>
+      <summary>More filters <span>Evidence purpose, technology, and sort order</span></summary>
+      <div class="search-extra-filters">
+        <label>Source type · Evidence purpose
+          <select name="source_type"><option value="">All source types</option>{% for option in source_types %}<option value="{{ option }}" {% if values.get('source_type') == option %}selected{% endif %}>{{ option }}</option>{% endfor %}</select>
+        </label>
+        <label>Technology
+          <input name="technology" value="{{ values.get('technology', '') }}" placeholder="e.g. network routing">
+        </label>
+        <label>Sort results
+          <select name="sort">{% for option in sorts %}<option value="{{ option }}" {% if values.get('sort', 'relevance') == option %}selected{% endif %}>{{ option|title }}</option>{% endfor %}</select>
+        </label>
+      </div>
+    </details>
+    <div class="search-actions"><button type="submit">Search evidence</button></div>
+  </form>
+  <div class="featured-case-cta"><p>Prefer a guided first investigation?</p>{% if session.get('investigation') %}<a href="{{ url_for('investigate_case', case_id=session['investigation']['case_id']) }}">{% if session['investigation']['stage'] == 'complete' %}View current Investigation Brief{% else %}Resume current investigation{% endif %}</a>{% endif %}<form method="post" action="{{ url_for('investigations') }}"><button class="button button-secondary" type="submit">Start with the featured AWS case</button></form></div>
+
+  {% if message %}
+  <p class="workflow-message error" role="alert">{{ message }}</p>
+  {% elif search %}
+    <div class="search-results-heading"><div><p class="eyebrow">Evidence Leads</p><h2>{{ search.total }} result{{ '' if search.total == 1 else 's' }}</h2></div><p>Page {{ search.page }} of {{ search.pages }}{% if not telemetry_ok %}<span class="subtle"> · Search telemetry is unavailable; results are still here.</span>{% endif %}</p></div>
+    <div class="search-results">
+    {% for result in search.results %}
+      <article class="workflow-panel lead-card">
+        <div class="lead-meta"><span>{{ result.record_type }}</span>{% if result.record_type == 'Incident Case' %}<span>{{ result.record.source_type }}</span>{% endif %}{% if result.record_type != 'Change-Risk Review' %}<span>{{ result.record.source_organization }}</span>{% endif %}</div>
+        <h3>{{ result.record.title }}</h3>
+        <p class="match-reason"><span>{{ 'Why this matched' if values.get('q', '').strip() else 'Why shown' }}</span>{{ result.match_reason }}</p>
+        {% if result.record_type != 'Change-Risk Review' %}<p>{{ result.record.impact }}</p><a class="button" href="{{ url_for('evidence_detail', case_id=result.record.id, q=values.get('q', '')) }}">Inspect Evidence Lead</a>
+        {% else %}<p>{{ result.record.description }}</p><a class="button" href="{{ url_for('saved_review_detail', review_id=result.record.id) }}">Open Change-Risk Review</a>{% endif %}
+      </article>
+    {% else %}
+      <article class="workflow-panel empty-state">
+        <span class="empty-mark" aria-hidden="true">?</span><p class="eyebrow">No Evidence Leads</p><h2>No reviewed records matched</h2>
+        <p>Try a broader phrase or remove a filter. An empty result does not establish safety.</p>
+        <a class="button button-secondary" href="{{ url_for('investigation_search') }}">Clear search</a>
+      </article>
+    {% endfor %}
+    </div>
+    {% if search.pages > 1 %}<nav class="pagination" aria-label="Search result pages">{% for number in range(1, search.pages + 1) %}<a href="{{ url_for('investigation_search', q=values.get('q',''), source=values.get('source',''), source_type=values.get('source_type',''), incident_type=values.get('incident_type',''), technology=values.get('technology',''), sort=values.get('sort','relevance'), page=number) }}" {% if number == search.page %}aria-current="page"{% endif %}>{{ number }}</a>{% endfor %}</nav>{% endif %}
+  {% endif %}
+
+  {% with pawcket_stage='discovery', pawcket_message="Start with the source and the match reason. A result can be relevant without proving the same condition exists in your system." %}{% include '_pawcket.html' %}{% endwith %}
+</section>
 {% endblock %}

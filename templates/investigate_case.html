@@ -84,6 +84,9 @@
       <p><strong>Missing control:</strong> {{ brief.missing_control }}</p><p><strong>Preventative control:</strong> {{ brief.preventative_control }}</p><p><strong>Remaining uncertainty:</strong> {{ brief.uncertainty }}</p><p><strong>Next checks:</strong> {{ brief.next_checks }}</p>
       <p class="field-help">Snapshot stored {{ case.retrieved_at }}. This Investigation Brief is an aid to review, not an approval decision.</p>
       <a class="button button-secondary" href="{{ url_for('investigation_history') }}">Back to investigation history</a>
+      {% if stage == 'complete' and brief %}
+      <a class="button button-secondary" href="{{ url_for('evidence_summary', run_id=run.id, brief_id=brief.id) }}">Evidence Summary · Generate or reopen</a>
+      {% endif %}
     </article>
     {% endif %}
     {% if supporting_evidence %}

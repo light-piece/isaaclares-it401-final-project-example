@@ -1,0 +1,34 @@
+{% extends "workspace_base.html" %}
+{% block title %}Evidence Summary · InfraRisk Analyzer{% endblock %}
+{% block content %}
+<section class="bind-workflow evidence-summary">
+  <header class="bind-hero"><p class="eyebrow">Completed Investigation Brief</p><h1>Evidence Summary</h1>
+    <p>{{ brief.change_ticket }} · {{ brief.associated_change_title }}</p>
+    <a href="{{ url_for('investigate_case', case_id=run.incident_case_id, run_id=run.id) }}">Back to Investigation Brief</a>
+  </header>
+  <article class="workflow-panel">
+    {% if error %}<p class="workflow-message error" role="alert">{{ error }}</p>{% endif %}
+    <p>Summarize the retained primary Incident Case with AI. This first version uses one incident; supporting guidance and local comparisons remain unavailable. Only public evidence and fictional or sanitized saved IT Change metadata may be sent.</p>
+    <p>This does not change the manually assigned Risk Level, Review Status, original brief conclusions, or production-approval boundaries.</p>
+    {% if not saved %}<form method="post"><button type="submit">Generate Evidence Summary</button></form>{% endif %}
+  </article>
+  {% if saved %}
+  <article class="workflow-panel">
+    <h2>AI-generated Evidence Summary</h2>
+    <p>Saved {{ saved.created_at.strftime('%Y-%m-%d %H:%M:%S') }} UTC · {{ saved.provider }} / {{ saved.model }}</p>
+    <p>Excerpts below are retained curated evidence, not publisher quotations. Excerpt matching does not prove that a claim follows from the evidence; an Operator must review it.</p>
+    {% for name, section in saved.output.items() %}
+    <section><h3>{{ name|replace('_', ' ')|capitalize }}</h3><p>{{ section.status|replace('_', ' ') }} · {{ section.limitations }}</p>
+      {% for claim in section.claims %}<p>{{ claim.text }}</p>
+      <ul>{% for cite in claim.citations %}{% set source = saved.source_mapping[cite.source] %}
+        <li>{{ cite.source }} · {{ source.title }} · {{ cite.field }}<blockquote>{{ cite.excerpt }}</blockquote></li>
+      {% endfor %}</ul>{% endfor %}
+    </section>
+    {% endfor %}
+    <h3>Retained source references</h3>
+    <ul>{% for handle, source in saved.source_mapping.items() %}<li>{{ handle }} · {% if source.url %}<a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">{{ source.title }}</a>{% else %}{{ source.title }}{% endif %} · record {{ source.record_id }} · revision {{ source.revision_id if source.revision_id is not none else 'legacy retained snapshot' }}</li>{% endfor %}</ul>
+    <details><summary>Validated structured output</summary><pre>{{ saved.output|tojson(indent=2) }}</pre></details>
+  </article>
+  {% endif %}
+</section>
+{% endblock %}

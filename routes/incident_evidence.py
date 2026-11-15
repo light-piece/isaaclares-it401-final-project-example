@@ -7,7 +7,9 @@ from flask import abort, redirect, render_template, request, session, url_for
 from sqlalchemy.exc import SQLAlchemyError
 
 from extensions import db
-from models import EvidenceRevision, IncidentCase, InvestigationBrief, InvestigationRun
+from models import EvidenceRevision, EvidenceSummary, IncidentCase, InvestigationBrief, InvestigationRun
+from services.evidence_summary import completed_brief, generate_summary
+from services.evidence_summary_contract import SummaryError
 from services.evidence_catalog import CATALOG
 from services.evidence_library import pending_revision, seed_reviewed_catalog, source_snapshot, store_pending
 from services.incident_investigation import (
@@ -37,6 +39,34 @@ def register_incident_routes(app, load_it_changes):
         if run is None or run.browser_id != browser_id():
             abort(404)
         return run
+
+    @app.route("/investigations/history/<run_id>/briefs/<int:brief_id>/summary", methods=("GET", "POST"))
+    @database_safe
+    def evidence_summary(run_id, brief_id):
+        owner = browser_id()
+        run, brief = completed_brief(run_id, brief_id, owner)
+        error = None
+        status = 200
+        if request.method == "POST":
+            try:
+                generate_summary(run_id, brief_id, owner, app.config)
+            except SummaryError as exc:
+                db.session.rollback()
+                app.logger.warning("evidence_summary: generation_rejected")
+                error, status = str(exc), 422
+            except SQLAlchemyError:
+                db.session.rollback()
+                app.logger.warning("evidence_summary: persistence_failure")
+                error, status = "The Evidence Summary could not be saved. No new summary was saved; try again later.", 503
+            except Exception:
+                db.session.rollback()
+                app.logger.warning("evidence_summary: generation_failure")
+                error, status = "Evidence Summary generation failed. No new summary was saved; try again later.", 503
+            else:
+                return redirect(url_for("evidence_summary", run_id=run_id, brief_id=brief_id), code=303)
+        saved = db.session.scalar(db.select(EvidenceSummary).filter_by(run_id=run_id, brief_id=brief_id)
+            .order_by(EvidenceSummary.id.desc()))
+        return render_template("evidence_summary.html", run=run, brief=brief, saved=saved, error=error), status
 
     def activate(run):
         session["investigation_run"] = run.id

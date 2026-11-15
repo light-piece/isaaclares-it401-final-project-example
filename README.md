@@ -1,8 +1,102 @@
-# InfraRisk Analyzer — A4: Search and Information Retrieval
+# InfraRisk Analyzer — A5.1: Incident Evidence Summary
 
-**Student:** Isaac Lares · **Course:** IT 401 · **Assignment:** A4
+**Student:** Isaac Lares · **Course:** IT 401 · **Assignment:** A5 in progress
 
-**Submission branch:** [isaaclares-it401-a4](https://github.com/light-piece/isaaclares-it401-final-project-example/tree/isaaclares-it401-a4)
+**Development branch:** `isaaclares-it401-a5`. The A4 evidence below remains historical;
+A5 live/MySQL submission proof is tracked separately in release ticket #42.
+
+## Generate an incident Evidence Summary (A5.1)
+
+Complete an investigation and associate an IT Change as usual. Beside the completed
+Investigation Brief, open **Evidence Summary · Generate or reopen**, then explicitly
+select **Generate Evidence Summary**. The saved page shows four sections, exact
+retained excerpts, source references, UTC timestamp and expandable validated JSON.
+Opening that page again reads storage without calling Gemini, even without a key.
+The same browser session must own the run; cookie loss loses access. Configure a
+private `SECRET_KEY` for deployment. This browser continuity is not authenticated identity.
+
+```text
+Owned completed run + matching stored brief
+  → exact retained primary incident snapshot + saved IT Change metadata
+  → deterministic allowlist and field/source/total bounds
+  → versioned system task + fixed user request + separate context JSON + schema
+  → one bounded Gemini structured-output call
+  → strict shape/status/length and exact field/excerpt validation
+  → recheck ownership and input digest → atomic output + provenance save
+  → escaped saved summary + server-owned source references
+```
+
+Summarization was selected over arbitrary question answering and classification
+because it fits retained evidence without assigning a Risk Level. This first slice
+uses one primary Incident Case only. Guidance synthesis (#40) and reuse/regeneration
+controls (#41) are separate work. Attached guidance remains on the original brief;
+it is not transmitted in this incident-only context. Unavailable guidance and scope
+comparison must say `insufficient_evidence`. No source fetching, new conclusions in
+the original brief, Risk Level/Review Status changes, or production approval occurs.
+The added value is an explicitly grounded mechanism summary with visible evidence
+gaps, not another Pawcket explanation or a generated mitigation.
+
+Configuration: use a dedicated Google AI Studio project **without billing enabled**,
+create its API key, and configure `GEMINI_API_KEY`. `GEMINI_MODEL` defaults to
+`gemini-3.5-flash-lite`. No other provider, paid fallback, automatic retry or web
+grounding is configured. A coding/chat subscription does not pay runtime API costs.
+The application cannot inspect billing status; keeping billing disabled is a setup
+requirement. Send only public educational records and fictional/sanitized saved
+change metadata. Never put credentials, personal information or private production
+details into those records. Free-tier content may be used to improve Google products.
+
+Provider documentation checked 2026-11-14: the [model capabilities](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite)
+include structured output and [pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite)
+lists free input/output. The initially considered 2.5 model has restricted legacy
+eligibility, so the new-project default is 3.5 Flash-Lite. Eligibility, models and
+quota can change; verify the project's actual free quota before use. See Google's
+[data-use terms](https://ai.google.dev/gemini-api/terms) and
+[REST generation contract](https://ai.google.dev/api/generate-content#v1beta.GenerationConfig).
+
+| Optional bound | Default |
+| --- | --- |
+| `SUMMARY_MAX_FIELD_CHARS` | 4000 characters per context field |
+| `SUMMARY_MAX_SOURCES` | 1 (this slice transmits only the primary incident) |
+| `SUMMARY_MAX_CONTEXT_CHARS` | 20000 characters of serialized context |
+| `SUMMARY_MAX_OUTPUT_CHARS` | 16000 characters |
+| `SUMMARY_MAX_OUTPUT_TOKENS` | 4096 tokens |
+| `SUMMARY_TIMEOUT_SECONDS` | 30 seconds for the provider HTTP timeout |
+
+Run `flask --app app init-db` against the configured MySQL database after updating.
+It creates the additive `evidence_summaries` table, preserving existing records.
+The new table references run and brief and atomically stores validated output,
+exact context, server-assigned handle-to-record/revision mappings, fixed request,
+UTC timestamp, provider/model/settings, prompt/schema/context versions and SHA-256
+effective-input fingerprint. Legacy snapshots without a revision ID retain a null
+mapping explicitly; newer catalog records are never substituted. Only Change Ticket,
+title, manually assigned Risk Level and Review Status already saved in the brief
+enter change framing. Mutable JSON change descriptions, findings, conclusions and
+Pawcket text are excluded.
+
+Inspect [the prompt/schema](services/evidence_summary_contract.py),
+[context and persistence](services/evidence_summary.py), and
+[Gemini REST adapter](services/gemini_summary.py). Each positive claim requires a
+known transmitted field and exact nonempty excerpt. Missing-information statements
+may have no claims or quotations. Unexpected keys, malformed/empty/refused/truncated
+responses, invalid references and exceeded bounds are rejected. Excerpt matching
+does **not** establish entailment: a real quote can still accompany a false claim.
+Operators must review the synthesis; no universal factual accuracy is claimed.
+
+Missing key, quota, network/timeout, validation and storage failures show sanitized
+messages; failed writes roll back and do not create a successful generation or
+replace earlier saved output. No failed-save cache is kept. Provider calls release
+the database read transaction and recheck inputs before saving. Deliberate duplicate
+POSTs can create separate valid records in this slice; deduplication is ticket #41.
+
+Run `python -m pytest tests/test_evidence_summary.py -q` for the controlled-provider
+vertical flow (real Flask, retrieval, adapter payload, validation and persistence).
+These are simulated provider results, never live intelligence. A valid demonstration
+contains a cited incident mechanism and explicit insufficient-evidence guidance and
+local-comparison sections; release #42 owns real generated examples, quality review,
+screenshots and MySQL/live proof. See [audit](docs/a5-incident-summary-audit.md) and
+[verification record](docs/a5-incident-summary-verification.md).
+
+## Historical A4 implementation and evidence
 
 ## Project Overview
 

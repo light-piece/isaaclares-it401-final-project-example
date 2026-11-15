@@ -165,6 +165,28 @@ class InvestigationRun(db.Model):
     case = db.relationship("IncidentCase")
 
 
+class EvidenceSummary(db.Model):
+    """One successfully validated generation and its exact retained inputs."""
+
+    __tablename__ = "evidence_summaries"
+
+    id = db.Column(db.Integer, primary_key=True)
+    run_id = db.Column(db.String(36), db.ForeignKey("investigation_runs.id"), nullable=False, index=True)
+    brief_id = db.Column(db.Integer, db.ForeignKey("investigation_briefs.id"), nullable=False, index=True)
+    output = db.Column(db.JSON, nullable=False)
+    context = db.Column(db.JSON, nullable=False)
+    source_mapping = db.Column(db.JSON, nullable=False)
+    fixed_request = db.Column(db.Text, nullable=False)
+    provider = db.Column(db.String(40), nullable=False)
+    model = db.Column(db.String(120), nullable=False)
+    prompt_version = db.Column(db.String(40), nullable=False)
+    schema_version = db.Column(db.String(40), nullable=False)
+    context_version = db.Column(db.String(40), nullable=False)
+    settings = db.Column(db.JSON, nullable=False)
+    input_fingerprint = db.Column(db.String(64), nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
+
+
 class SearchTelemetry(db.Model):
     __tablename__ = "search_telemetry"
 

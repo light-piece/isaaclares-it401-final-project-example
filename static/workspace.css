@@ -1,4 +1,8 @@
 /* Shared presentation for evidence discovery, saved reviews, and guided work. */
+.evidence-summary { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+.evidence-summary .workflow-panel { min-width: 0; overflow-wrap: anywhere; }
+.evidence-summary pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.evidence-summary blockquote { border-left: 3px solid #70e8f2; margin: 12px 0; padding-left: 14px; }
 .review-experience { isolation: isolate; position: relative; }
 .review-experience::before { background: radial-gradient(ellipse at 90% 12%, rgba(34, 221, 235, .07), transparent 42%), linear-gradient(135deg, #091522, #0d2032 58%, #17172d); content: ""; inset: 0 calc(50% - 50vw); position: absolute; z-index: -2; }
 .workspace-highways { inset: 0 calc(50% - 50vw); overflow: hidden; pointer-events: none; z-index: -1; }

@@ -24,6 +24,14 @@ class Config:
     )
     AI_SERVICE_API_KEY = os.environ.get("AI_SERVICE_API_KEY")
     AI_EXPLANATION_PROVIDER = None
+    GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
+    GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    SUMMARY_MAX_FIELD_CHARS = int(os.environ.get("SUMMARY_MAX_FIELD_CHARS", "4000"))
+    SUMMARY_MAX_SOURCES = int(os.environ.get("SUMMARY_MAX_SOURCES", "1"))
+    SUMMARY_MAX_CONTEXT_CHARS = int(os.environ.get("SUMMARY_MAX_CONTEXT_CHARS", "20000"))
+    SUMMARY_MAX_OUTPUT_CHARS = int(os.environ.get("SUMMARY_MAX_OUTPUT_CHARS", "16000"))
+    SUMMARY_MAX_OUTPUT_TOKENS = int(os.environ.get("SUMMARY_MAX_OUTPUT_TOKENS", "4096"))
+    SUMMARY_TIMEOUT_SECONDS = int(os.environ.get("SUMMARY_TIMEOUT_SECONDS", "30"))
     PROTOTYPE_MODE = os.environ.get("PROTOTYPE_MODE") == "1"
     BIND_ADAPTER_MODE = os.environ.get("BIND_ADAPTER_MODE", "deterministic")
     SQLALCHEMY_TRACK_MODIFICATIONS = False

@@ -1,11 +1,11 @@
-# InfraRisk Analyzer — A5.1: Incident Evidence Summary
+# InfraRisk Analyzer — A5.2: Retained Evidence Synthesis
 
 **Student:** Isaac Lares · **Course:** IT 401 · **Assignment:** A5 in progress
 
 **Development branch:** `isaaclares-it401-a5`. The A4 evidence below remains historical;
 A5 live/MySQL submission proof is tracked separately in release ticket #42.
 
-## Generate an incident Evidence Summary (A5.1)
+## Generate an Evidence Summary (A5.2)
 
 Complete an investigation and associate an IT Change as usual. Beside the completed
 Investigation Brief, open **Evidence Summary · Generate or reopen**, then explicitly
@@ -17,7 +17,7 @@ private `SECRET_KEY` for deployment. This browser continuity is not authenticate
 
 ```text
 Owned completed run + matching stored brief
-  → exact retained primary incident snapshot + saved IT Change metadata
+  → exact retained primary incident + attached guidance/research + saved IT Change metadata
   → deterministic allowlist and field/source/total bounds
   → versioned system task + fixed user request + separate context JSON + schema
   → one bounded Gemini structured-output call
@@ -27,14 +27,16 @@ Owned completed run + matching stored brief
 ```
 
 Summarization was selected over arbitrary question answering and classification
-because it fits retained evidence without assigning a Risk Level. This first slice
-uses one primary Incident Case only. Guidance synthesis (#40) and reuse/regeneration
-controls (#41) are separate work. Attached guidance remains on the original brief;
-it is not transmitted in this incident-only context. Unavailable guidance and scope
-comparison must say `insufficient_evidence`. No source fetching, new conclusions in
-the original brief, Risk Level/Review Status changes, or production approval occurs.
-The added value is an explicitly grounded mechanism summary with visible evidence
-gaps, not another Pawcket explanation or a generated mitigation.
+because it fits retained evidence without assigning a Risk Level. One primary
+Incident Case remains the anchor; attached Industry Guidance and Research are
+transmitted as distinct source types. Guidance synthesis explains relationships,
+scope differences and gaps beyond the separate authored explanations. Unrelated,
+contradictory or sparse evidence must yield bounded explanations or explicit
+limitations. No guidance means comparison sections remain `insufficient_evidence`.
+Guidance and duplicate reports cannot establish additional incidents or failure
+frequency. Missing documentation does not establish an absent control. No source
+fetching, generated Mitigations, local applicability claims, original brief changes
+or production decisions are authorized. Reuse/regeneration controls remain #41.
 
 Configuration: use a dedicated Google AI Studio project **without billing enabled**,
 create its API key, and configure `GEMINI_API_KEY`. `GEMINI_MODEL` defaults to
@@ -56,7 +58,7 @@ quota can change; verify the project's actual free quota before use. See Google'
 | Optional bound | Default |
 | --- | --- |
 | `SUMMARY_MAX_FIELD_CHARS` | 4000 characters per context field |
-| `SUMMARY_MAX_SOURCES` | 1 (this slice transmits only the primary incident) |
+| `SUMMARY_MAX_SOURCES` | 6 (primary incident plus all selected guidance/research) |
 | `SUMMARY_MAX_CONTEXT_CHARS` | 20000 characters of serialized context |
 | `SUMMARY_MAX_OUTPUT_CHARS` | 16000 characters |
 | `SUMMARY_MAX_OUTPUT_TOKENS` | 4096 tokens |
@@ -68,7 +70,9 @@ The new table references run and brief and atomically stores validated output,
 exact context, server-assigned handle-to-record/revision mappings, fixed request,
 UTC timestamp, provider/model/settings, prompt/schema/context versions and SHA-256
 effective-input fingerprint. Legacy snapshots without a revision ID retain a null
-mapping explicitly; newer catalog records are never substituted. Only Change Ticket,
+mapping explicitly. Each source also has a SHA-256 identity of its exact retained
+payload, so legacy attachments without embedded database IDs remain attributable
+without matching a mutable catalog row. Newer catalog records are never substituted. Only Change Ticket,
 title, manually assigned Risk Level and Review Status already saved in the brief
 enter change framing. Mutable JSON change descriptions, findings, conclusions and
 Pawcket text are excluded.
@@ -76,7 +80,11 @@ Pawcket text are excluded.
 Inspect [the prompt/schema](services/evidence_summary_contract.py),
 [context and persistence](services/evidence_summary.py), and
 [Gemini REST adapter](services/gemini_summary.py). Each positive claim requires a
-known transmitted field and exact nonempty excerpt. Missing-information statements
+known transmitted field and exact nonempty excerpt. Supported guidance/scope
+comparisons require citations to both S1 and a supporting source; all claims must
+include S1. This structural rule cannot detect an omitted third source, a misleading
+comparison, contradiction, unsupported absence claim or invented frequency when
+paired with real excerpts. Missing-information statements
 may have no claims or quotations. Unexpected keys, malformed/empty/refused/truncated
 responses, invalid references and exceeded bounds are rejected. Excerpt matching
 does **not** establish entailment: a real quote can still accompany a false claim.
@@ -90,11 +98,12 @@ POSTs can create separate valid records in this slice; deduplication is ticket #
 
 Run `python -m pytest tests/test_evidence_summary.py -q` for the controlled-provider
 vertical flow (real Flask, retrieval, adapter payload, validation and persistence).
-These are simulated provider results, never live intelligence. A valid demonstration
-contains a cited incident mechanism and explicit insufficient-evidence guidance and
-local-comparison sections; release #42 owns real generated examples, quality review,
-screenshots and MySQL/live proof. See [audit](docs/a5-incident-summary-audit.md) and
-[verification record](docs/a5-incident-summary-verification.md).
+These are simulated provider results, never live intelligence. They cover incident-only,
+guidance comparisons, mixed types, missing fields, invalid citations and whole-set
+bounds before provider invocation. See [A5.2 context and quality notes](docs/a5-guidance-synthesis.md)
+for the included/excluded fields and manual baseline comparison. Release #42 owns
+live generated examples, screenshots and MySQL proof. The [A5.1 audit](docs/a5-incident-summary-audit.md)
+and [verification record](docs/a5-incident-summary-verification.md) remain historical.
 
 ## Historical A4 implementation and evidence
 

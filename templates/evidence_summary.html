@@ -8,7 +8,7 @@
   </header>
   <article class="workflow-panel">
     {% if error %}<p class="workflow-message error" role="alert">{{ error }}</p>{% endif %}
-    <p>Summarize the retained primary Incident Case with AI. This first version uses one incident; supporting guidance and local comparisons remain unavailable. Only public evidence and fictional or sanitized saved IT Change metadata may be sent.</p>
+    <p>Synthesize the retained primary Incident Case and its attached Industry Guidance or Research with AI. The summary explains relationships, scope differences and evidence gaps; saved IT Change metadata cannot establish local conditions. Only public evidence and fictional or sanitized saved IT Change metadata may be sent.</p>
     <p>This does not change the manually assigned Risk Level, Review Status, original brief conclusions, or production-approval boundaries.</p>
     {% if not saved %}<form method="post"><button type="submit">Generate Evidence Summary</button></form>{% endif %}
   </article>
@@ -21,12 +21,12 @@
     <section><h3>{{ name|replace('_', ' ')|capitalize }}</h3><p>{{ section.status|replace('_', ' ') }} · {{ section.limitations }}</p>
       {% for claim in section.claims %}<p>{{ claim.text }}</p>
       <ul>{% for cite in claim.citations %}{% set source = saved.source_mapping[cite.source] %}
-        <li>{{ cite.source }} · {{ source.title }} · {{ cite.field }}<blockquote>{{ cite.excerpt }}</blockquote></li>
+        <li><a href="#source-{{ cite.source }}">{{ cite.source }} · {{ source.title }}</a> · {{ cite.field }}<blockquote>{{ cite.excerpt }}</blockquote></li>
       {% endfor %}</ul>{% endfor %}
     </section>
     {% endfor %}
     <h3>Retained source references</h3>
-    <ul>{% for handle, source in saved.source_mapping.items() %}<li>{{ handle }} · {% if source.url %}<a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">{{ source.title }}</a>{% else %}{{ source.title }}{% endif %} · record {{ source.record_id }} · revision {{ source.revision_id if source.revision_id is not none else 'legacy retained snapshot' }}</li>{% endfor %}</ul>
+    <ul>{% for handle, source in saved.source_mapping.items() %}<li id="source-{{ handle }}">{{ handle }} · {{ source.source_type or 'Retained evidence' }} · {% if source.url %}<a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">{{ source.title }}</a>{% else %}{{ source.title }}{% endif %}{% if source.record_id is not none %} · record {{ source.record_id }}{% endif %} · revision {{ source.revision_id if source.revision_id is not none else 'legacy retained snapshot' }}{% if source.retained_identity %}<details><summary>Retained source identity</summary><code>{{ source.retained_identity }}</code></details>{% endif %}</li>{% endfor %}</ul>
     <details><summary>Validated structured output</summary><pre>{{ saved.output|tojson(indent=2) }}</pre></details>
   </article>
   {% endif %}

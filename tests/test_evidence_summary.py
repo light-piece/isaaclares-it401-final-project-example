@@ -290,3 +290,177 @@ def test_duplicate_json_fields_are_rejected_as_ambiguous_output(journey, monkeyp
     monkeypatch.setattr("requests.post", duplicate)
     assert client.post(endpoint).status_code == 422
     assert not summaries(app)
+
+
+def complete_with_sources(journey, source_types):
+    from models import IncidentCase
+
+    app, client, _, _, _ = journey
+    client.get('/investigations/search')
+    case_url = client.post('/investigations').headers['Location']
+    with app.app_context():
+        run_id = db.session.scalar(db.select(InvestigationRun).order_by(InvestigationRun.updated_at.desc())).id
+        ids = [db.session.scalar(db.select(IncidentCase.id).filter_by(source_type=kind)) for kind in source_types]
+    for source_id in ids:
+        assert client.post(f'/investigations/history/{run_id}/evidence', data={'case_id': source_id}).status_code == 303
+    for action in ('discover', 'inspect', 'explain', 'finding', 'control', 'brief'):
+        assert client.post(case_url, data={'action': action, 'lead_strength': 'credible', 'change_ticket': 'CHG-1051'}).status_code == 303
+    with app.app_context():
+        run = db.session.get(InvestigationRun, run_id)
+        return f'/investigations/history/{run_id}/briefs/{run.state["brief_id"]}/summary'
+
+
+def test_retained_guidance_comparison_is_cited_and_reopened(journey, monkeypatch):
+    app, client, _, calls, transport = journey
+    endpoint = complete_with_sources(journey, ['Industry Guidance'])
+
+    def compare(url, **kwargs):
+        response = transport(url, **kwargs)
+        context = json.loads(kwargs['json']['contents'][0]['parts'][1]['text'])
+        assert context['sources']['S2']['source_type'] == 'Industry Guidance'
+        citations = [{'source': handle, 'field': 'lesson', 'excerpt': context['sources'][handle]['lesson']}
+                     for handle in ('S1', 'S2')]
+        response.output['supporting_guidance'] = {
+            'status': 'supported', 'limitations': 'This relationship does not establish local applicability.',
+            'claims': [{'text': 'The incident lesson concerns traffic capacity and recovery behavior; the guidance concerns assigning recovery work. Together they leave local capacity and service-specific responsibility unestablished.',
+                        'citations': citations}]}
+        return response
+
+    monkeypatch.setattr('requests.post', compare)
+    assert client.post(endpoint).status_code == 303
+    response = client.get(endpoint)
+    assert b'The incident lesson concerns traffic capacity' in response.data
+    assert b'S2' in response.data
+    saved = summaries(app)[0]
+    assert saved.source_mapping['S2']['source_type'] == 'Industry Guidance'
+    assert saved.source_mapping['S2']['retained_identity']
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize('problem', ['guidance_only', 'incident_only', 'invented', 'mismatch', 'metadata'])
+def test_comparison_requires_relevant_retained_source_references(journey, monkeypatch, problem):
+    app, client, _, _, transport = journey
+    endpoint = complete_with_sources(journey, ['Industry Guidance'])
+
+    def invalid_comparison(url, **kwargs):
+        response = transport(url, **kwargs)
+        context = json.loads(kwargs['json']['contents'][0]['parts'][1]['text'])
+        citations = [{'source': handle, 'field': 'lesson', 'excerpt': context['sources'][handle]['lesson']}
+                     for handle in ('S1', 'S2')]
+        if problem == 'guidance_only':
+            citations.pop(0)
+        elif problem == 'incident_only':
+            citations.pop()
+        elif problem == 'invented':
+            citations[1]['source'] = 'S999'
+        elif problem == 'mismatch':
+            citations[1]['excerpt'] = context['sources']['S1']['lesson']
+        else:
+            citations[1].update(field='title', excerpt=context['sources']['S2']['title'])
+        response.output['scope_differences'] = {'status': 'supported', 'limitations': 'Local applicability unknown.',
+            'claims': [{'text': 'The sources have different scopes.', 'citations': citations}]}
+        return response
+
+    monkeypatch.setattr('requests.post', invalid_comparison)
+    assert client.post(endpoint).status_code == 422
+    assert not summaries(app)
+
+
+@pytest.mark.parametrize('bound', ['source', 'field', 'aggregate'])
+def test_bounds_cover_selected_guidance_without_mutating_investigation(journey, bound):
+    app, client, _, calls, _ = journey
+    endpoint = complete_with_sources(journey, ['Industry Guidance'])
+    with app.app_context():
+        run = db.session.get(InvestigationRun, endpoint.split('/')[3])
+        before = json.dumps(run.state, sort_keys=True)
+        if bound == 'source':
+            app.config['SUMMARY_MAX_SOURCES'] = 1
+        elif bound == 'field':
+            # The primary source fits; only the supporting field is oversized.
+            supporting = [dict(item) for item in run.state['supporting_evidence']]
+            supporting[0]['lesson'] = 'x' * 4001
+            run.state = {**run.state, 'supporting_evidence': supporting}
+            db.session.commit()
+            before = json.dumps(run.state, sort_keys=True)
+        else:
+            app.config['SUMMARY_MAX_CONTEXT_CHARS'] = 2200
+    response = client.post(endpoint)
+    assert response.status_code == 422
+    assert b'Start a narrower investigation' in response.data
+    assert not calls and not summaries(app)
+    with app.app_context():
+        assert json.dumps(db.session.get(InvestigationRun, endpoint.split('/')[3]).state, sort_keys=True) == before
+
+
+def test_sparse_unrelated_and_research_snapshots_preserve_unknowns_and_identity(journey, monkeypatch):
+    app, client, _, calls, transport = journey
+    endpoint = complete_with_sources(journey, ['Industry Guidance'])
+    with app.app_context():
+        run = db.session.get(InvestigationRun, endpoint.split('/')[3])
+        guidance = dict(run.state['supporting_evidence'][0])
+        guidance.pop('revision_id', None)
+        guidance.pop('cause', None)
+        guidance['explanation'] = 'EXCLUDED ANALOGY'
+        guidance['risk_finding'] = 'EXCLUDED FINDING'
+        research = {**guidance, 'source_type': 'Research', 'title': 'Retained limited-scope study',
+                    'lesson': 'Only the studied service was evaluated.'}
+        run.state = {**run.state, 'supporting_evidence': [guidance, research]}
+        db.session.commit()
+
+    def unknowns(url, **kwargs):
+        response = transport(url, **kwargs)
+        context = json.loads(kwargs['json']['contents'][0]['parts'][1]['text'])
+        assert 'cause' not in context['sources']['S2']
+        assert context['sources']['S3']['source_type'] == 'Research'
+        response.output['supporting_guidance']['limitations'] = 'No direct relationship is established by the selected evidence.'
+        response.output['scope_differences']['limitations'] = 'The study cannot establish local applicability.'
+        response.output['evidence_gaps']['limitations'] = 'Missing control documentation does not establish that a control was absent.'
+        return response
+
+    monkeypatch.setattr('requests.post', unknowns)
+    assert client.post(endpoint).status_code == 303
+    saved = summaries(app)[0]
+    assert saved.source_mapping['S2']['record_id'] is None
+    assert saved.source_mapping['S2']['revision_id'] is None
+    assert saved.source_mapping['S2']['retained_identity'] != saved.source_mapping['S3']['retained_identity']
+    assert 'EXCLUDED' not in json.dumps(calls)
+    # A later mutable catalog revision cannot replace either retained snapshot.
+    from models import IncidentCase
+    with app.app_context():
+        row = db.session.scalar(db.select(IncidentCase).filter_by(source_type='Industry Guidance'))
+        row.title = 'MUTABLE REPLACEMENT'
+        row.lesson = 'MUTABLE REPLACEMENT'
+        db.session.commit()
+    app.config['GEMINI_API_KEY'] = None
+    reopened = client.get(endpoint)
+    assert b'Missing control documentation does not establish' in reopened.data
+    assert b'Retained limited-scope study' in reopened.data
+    assert b'MUTABLE REPLACEMENT' not in reopened.data
+    assert len(calls) == 1
+
+
+def test_contradictory_guidance_can_be_bounded_without_forcing_a_finding(journey, monkeypatch):
+    app, client, _, _, transport = journey
+    endpoint = complete_with_sources(journey, ['Industry Guidance'])
+    with app.app_context():
+        run = db.session.get(InvestigationRun, endpoint.split('/')[3])
+        supporting = [dict(item) for item in run.state['supporting_evidence']]
+        supporting[0]['lesson'] = 'This retained guidance limits its recommendation to a different service.'
+        run.state = {**run.state, 'supporting_evidence': supporting}
+        db.session.commit()
+
+    def bounded(url, **kwargs):
+        response = transport(url, **kwargs)
+        context = json.loads(kwargs['json']['contents'][0]['parts'][1]['text'])
+        response.output['scope_differences'] = {
+            'status': 'supported', 'limitations': 'The retained evidence cannot resolve applicability to this IT Change.',
+            'claims': [{'text': 'The guidance limits its recommendation to a different service, so it cannot establish the incident lesson applies locally.',
+                'citations': [{'source': 'S1', 'field': 'lesson', 'excerpt': context['sources']['S1']['lesson']},
+                              {'source': 'S2', 'field': 'lesson', 'excerpt': context['sources']['S2']['lesson']}]}]}
+        return response
+
+    monkeypatch.setattr('requests.post', bounded)
+    assert client.post(endpoint).status_code == 303
+    response = client.get(endpoint)
+    assert b'cannot resolve applicability' in response.data
+    assert b'href="#source-S2"' in response.data

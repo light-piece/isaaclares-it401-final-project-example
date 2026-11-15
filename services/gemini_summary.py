@@ -7,6 +7,19 @@ import requests
 from services.evidence_summary_contract import FIXED_REQUEST, OUTPUT_SCHEMA, SYSTEM_TASK, SummaryError
 
 
+def provider_schema(schema):
+    """Keep local validation bounds out of Gemini's narrower response-schema dialect."""
+    if isinstance(schema, dict):
+        return {
+            key: provider_schema(value)
+            for key, value in schema.items()
+            if key not in {"minLength", "maxLength", "minItems", "maxItems"}
+        }
+    if isinstance(schema, list):
+        return [provider_schema(value) for value in schema]
+    return schema
+
+
 class GeminiSummaryProvider:
     def __init__(self, config):
         self.key = config.get("GEMINI_API_KEY")
@@ -24,7 +37,8 @@ class GeminiSummaryProvider:
             "systemInstruction": {"parts": [{"text": SYSTEM_TASK}]},
             "contents": [{"role": "user", "parts": [
                 {"text": FIXED_REQUEST}, {"text": json.dumps(context, sort_keys=True, ensure_ascii=False)}]}],
-            "generationConfig": {**self.settings, "responseMimeType": "application/json", "responseJsonSchema": OUTPUT_SCHEMA},
+            "generationConfig": {**self.settings, "responseMimeType": "application/json",
+                "responseJsonSchema": provider_schema(OUTPUT_SCHEMA)},
         }
         try:
             response = requests.post(

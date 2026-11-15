@@ -9,9 +9,29 @@ A5 live/MySQL submission proof is tracked separately in release ticket #42.
 
 The expired Aiven trial has been replaced on this workstation by **MySQL 8.4 in
 Docker**, listening only on `127.0.0.1:3307`. The application still uses Flask,
-SQLAlchemy and persistent MySQL as required by A3–A5. The local application is
+SQLAlchemy and persistent MySQL. The local application is
 served at **http://127.0.0.1:5050/investigations/search**; port 5050 avoids the
 macOS service already using port 5000.
+
+**Hosting change and assignment objective:** Earlier A3 verification used the
+instructor-approved Aiven MySQL fallback after CI-Keys SSH access was unavailable.
+After the Aiven trial expired, the application and database moved to this Mac for
+local development and demonstration. The current setup does not depend on the
+expired hosted database. Earlier A3/A4 reports describe their original environment;
+the local verification linked below documents the replacement.
+
+The professor's stated persistence objective is to store, manage and retrieve
+information using MySQL and SQLAlchemy, with information surviving beyond one
+execution and supporting later search, retrieval and intelligent analysis. The
+local setup preserves that behavior: SQLAlchemy reads and writes a real MySQL
+database, and the Docker volume retains saved records across Flask restarts and
+MySQL container restarts. Reviews, retained evidence, investigations, search
+activity and successfully generated summaries use persistent database tables.
+They are not recreated in memory every time the app starts. The MySQL CRUD check
+below verifies that a separate application instance can retrieve and update a
+previously saved review. Local hosting changes where these components run while
+retaining the database engine and persistence workflow. The site is accessible on
+this Mac; a public website URL is not provided by this setup.
 
 This is a reconstructed educational dataset, not an export of the unavailable
 Aiven database: **12 explicitly fictional review fixtures**, **5 bundled

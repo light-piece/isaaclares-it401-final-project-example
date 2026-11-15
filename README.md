@@ -5,6 +5,83 @@
 **Development branch:** `isaaclares-it401-a5`. The A4 evidence below remains historical;
 A5 live/MySQL submission proof is tracked separately in release ticket #42.
 
+## Current local MySQL setup
+
+The expired Aiven trial has been replaced on this workstation by **MySQL 8.4 in
+Docker**, listening only on `127.0.0.1:3307`. The application still uses Flask,
+SQLAlchemy and persistent MySQL as required by A3–A5. The local application is
+served at **http://127.0.0.1:5050/investigations/search**; port 5050 avoids the
+macOS service already using port 5000.
+
+This is a reconstructed educational dataset, not an export of the unavailable
+Aiven database: **12 explicitly fictional review fixtures**, **5 bundled
+source-attributed historical evidence records**, and the registered controlled
+BIND scenario. No prior browser investigations, Operator conclusions or AI outputs
+are invented. Starting a new investigation creates its own browser-owned records.
+The six original sample IT Changes continue to load from the repository's JSON.
+
+On this already provisioned workstation, restart with:
+
+```bash
+docker start infrarisk-mysql
+.venv/bin/flask --app app init-db
+.venv/bin/flask --app app seed-demo-data
+FLASK_ENV=production .venv/bin/flask --app app run --host 127.0.0.1 --port 5050 --no-reload --no-debugger
+```
+
+Docker must be running first. The named volume `infrarisk-mysql-data` retains rows
+when the container is stopped or restarted. Do not remove that volume to restart.
+The ignored `.env` points to local MySQL. Generated local credentials are in the
+ignored `instance/local-mysql.env`; `instance/local-app.env` records the local
+connection and `instance/aiven-connection.env` retains the previous connection
+settings only, not an old-data backup. These private files are not included in a
+fresh clone. Existing Gemini/NVD settings were preserved when changing the database.
+Stop MySQL with `docker stop infrarisk-mysql` when finished.
+
+`seed-demo-data` is safe to repeat: it adds missing fixed-ID demonstration reviews
+and bundled sources, preserves existing review edits and source-review decisions,
+and refuses conflicting demonstration identities. It creates no AI summaries and
+performs no external-source or model calls. Fresh installations can use any MySQL
+server through `DATABASE_URL`, then run `init-db` and `seed-demo-data`.
+
+Re-run real MySQL checks without overwriting historical A4 submission evidence:
+
+```bash
+.venv/bin/python scripts/a3_mysql_smoke.py
+.venv/bin/python scripts/a4_verify.py --output instance/local-mysql-verification.json
+.venv/bin/python -m pytest -q
+```
+
+The CRUD smoke check removes only the disposable review it creates. The A4 check
+records seven judged retrieval queries plus eight reliability/pagination/telemetry
+checks, with its own timestamp and current MySQL counts. The local reconstruction
+passed those MySQL checks; the captured results are in
+[local MySQL verification](docs/a5-local-mysql-verification.json). The new
+seed-command regression also checks repeat
+execution, preservation of edited records and search/pagination after reopening
+the database from a separate app instance.
+
+| Professor's requirement | Current local status |
+| --- | --- |
+| Continue Flask, SQLAlchemy and MySQL | Running against persistent local MySQL; 12 application tables initialized |
+| Existing CRUD | Real MySQL create/read/update/delete smoke check passed across app instances |
+| Stored retrieval, ranking, filters and pagination | Reconstructed corpus and real MySQL verification passed |
+| Grounded summarization, prompts and structured validation | Implemented and covered by controlled-provider tests |
+| Generated output plus provenance storage | Tables initialized; automated summary tests cover atomic storage, reuse and failures |
+| Missing-key and other reliability cases | Covered by automated checks; missing key is also the current live setup |
+| Genuine generated example and MySQL output/provenance proof | Pending a dedicated Gemini key and an actual successful generation; currently no generated summary is claimed |
+| A5 screenshots and submission PDF | Still pending under release #42; existing A3/A4 artifacts remain historical |
+
+To exercise A5 manually, search `network traffic`, open the AWS Incident Case,
+start an investigation, work through its evidence steps, associate a sample IT
+Change, and open **Evidence Summary** from the completed brief. Add a dedicated
+`GEMINI_API_KEY` to the ignored `.env` and restart the app before attempting real
+generation. Use a project without billing enabled as described below. Without a
+key the application shows the unavailable message and saves no fake AI output.
+After a real success, Generate reuses the saved result and Regenerate deliberately
+requests a new immutable version. Check the timestamp, retained references and
+expandable validated JSON for the assignment evidence.
+
 ## Generate or regenerate an Evidence Summary (A5.3)
 
 Complete an investigation and associate an IT Change as usual. Beside the completed

@@ -3,26 +3,23 @@
 Existing reviews are preserved. Twelve clearly labeled demo reviews are added
 idempotently for retrieval and pagination evidence. No credentials are printed.
 """
+import argparse
 from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sys
-from uuid import NAMESPACE_URL, uuid5
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sqlalchemy import func
 
 from app import create_app
-from database_commands import initialize_schema
 from extensions import db
-from models import ChangeRiskReview, ControlledScenario, IncidentCase, SearchTelemetry
-from services.controlled_bind_scenario import BIND_SCENARIO
+from models import ChangeRiskReview, IncidentCase, SearchTelemetry
+from services.demo_data import seed_demo_reviews
 from services.evidence_catalog import CATALOG
-from services.evidence_library import seed_reviewed_catalog
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO_MARKER = "A4 rubric demonstration fixture. Fictional proposed IT Change; controlled local BIND lab only."
 QUERIES = (
     ("network traffic", {}, ("aws-ebs-2011",), "Find the historical EBS traffic-shift incident."),
     ("DNS cutover", {}, ("demo-0",), "Find the proposed student-portal DNS cutover."),
@@ -34,39 +31,11 @@ QUERIES = (
 )
 
 
-def seed_demo_reviews(app):
-    initialize_schema()
-    scenario = db.session.scalar(db.select(ControlledScenario).filter_by(key=BIND_SCENARIO["key"]))
-    if scenario is None:
-        scenario = ControlledScenario(**BIND_SCENARIO)
-        db.session.add(scenario)
-        db.session.flush()
-    workflow = app.extensions["bind_remediation_workflow"]
-    titles = ["DNS Cutover for Student Portal", "BIND rollback readiness review"] + [f"DNS lab review {index:02} · Pagination demonstration" for index in range(1, 11)]
-    descriptions = [
-        "Proposed DNS cutover for the student portal. Preserve authoritative answers and document a Rollback Plan before changing the controlled lab.",
-        "Validate rollback readiness: rollback configuration, verify restored recursive lookup, and interpret the restored-state evidence.",
-    ] + ["Pagination demonstration fixture for saved DNS Change-Risk Reviews. Review scope remains the controlled local BIND lab."] * 10
-    identifiers = {}
-    for index, (title, description) in enumerate(zip(titles, descriptions)):
-        identifier = str(uuid5(NAMESPACE_URL, f"infrarisk/a4/rubric-demo/{index}"))
-        identifiers[f"demo-{index}"] = identifier
-        existing = db.session.get(ChangeRiskReview, identifier)
-        if existing:
-            if existing.operator_notes != DEMO_MARKER:
-                raise RuntimeError("A demo identifier conflicts with an existing record; no existing review was overwritten.")
-            continue
-        page = workflow.open(None)
-        db.session.add(ChangeRiskReview(id=identifier, scenario=scenario, title=title, description=description,
-            operator_notes=DEMO_MARKER, workflow_state=page.saved_review, workflow_stage=page.current_stage,
-            affected_system_context={"name": scenario.affected_system_name, "role": scenario.affected_system_role,
-                                     **scenario.affected_system_context}))
-    db.session.commit()
-    seed_reviewed_catalog()
-    return identifiers
-
-
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=ROOT / "docs/a4/verification.json",
+                        help="Write new evidence separately when preserving historical submission results.")
+    args = parser.parse_args()
     app = create_app("production")
     evidence = {"checked_at_utc": datetime.now(timezone.utc).isoformat(), "queries": [], "checks": {}}
     with app.app_context():
@@ -114,9 +83,10 @@ def main():
         event = db.session.scalar(db.select(SearchTelemetry).where(SearchTelemetry.original_query == "quantum storage").order_by(SearchTelemetry.id.desc()))
         assert event and event.no_results and event.result_count == 0
         checks["telemetry"] = "Persisted original/normalized query, UTC timestamp, filters, sort, page, result count, no-result flag in MySQL"
-    output = ROOT / "docs/a4/verification.json"
+    output = args.output
+    output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(evidence, indent=2) + "\n")
-    print(f"A4 MySQL verification passed: {len(QUERIES)} judged queries, {len(checks)} reliability/pagination/telemetry checks. Evidence: docs/a4/verification.json")
+    print(f"A4 MySQL verification passed: {len(QUERIES)} judged queries, {len(checks)} reliability/pagination/telemetry checks. Evidence: {output}")
 
 
 if __name__ == "__main__":

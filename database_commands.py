@@ -35,6 +35,18 @@ def initialize_schema():
 
 
 def register_database_commands(app):
+    @app.cli.command("seed-demo-data")
+    def seed_demo_data_command():
+        """Add the labeled educational corpus without replacing existing reviews."""
+        from services.demo_data import seed_demo_reviews
+
+        try:
+            seed_demo_reviews(app)
+        except RuntimeError as exc:
+            db.session.rollback()
+            raise click.ClickException(str(exc)) from None
+        click.echo("Educational corpus ready: 12 fictional review fixtures and 5 bundled source records; existing work preserved.")
+
     @app.cli.command("init-db")
     def init_db_command():
         """Create missing database tables without deleting existing records."""

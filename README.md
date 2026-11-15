@@ -1,11 +1,11 @@
-# InfraRisk Analyzer — A5.2: Retained Evidence Synthesis
+# InfraRisk Analyzer — A5.3: Evidence Summary Reuse
 
 **Student:** Isaac Lares · **Course:** IT 401 · **Assignment:** A5 in progress
 
 **Development branch:** `isaaclares-it401-a5`. The A4 evidence below remains historical;
 A5 live/MySQL submission proof is tracked separately in release ticket #42.
 
-## Generate an Evidence Summary (A5.2)
+## Generate or regenerate an Evidence Summary (A5.3)
 
 Complete an investigation and associate an IT Change as usual. Beside the completed
 Investigation Brief, open **Evidence Summary · Generate or reopen**, then explicitly
@@ -36,7 +36,7 @@ limitations. No guidance means comparison sections remain `insufficient_evidence
 Guidance and duplicate reports cannot establish additional incidents or failure
 frequency. Missing documentation does not establish an absent control. No source
 fetching, generated Mitigations, local applicability claims, original brief changes
-or production decisions are authorized. Reuse/regeneration controls remain #41.
+or production decisions are authorized.
 
 Configuration: use a dedicated Google AI Studio project **without billing enabled**,
 create its API key, and configure `GEMINI_API_KEY`. `GEMINI_MODEL` defaults to
@@ -65,7 +65,7 @@ quota can change; verify the project's actual free quota before use. See Google'
 | `SUMMARY_TIMEOUT_SECONDS` | 30 seconds for the provider HTTP timeout |
 
 Run `flask --app app init-db` against the configured MySQL database after updating.
-It creates the additive `evidence_summaries` table, preserving existing records.
+It creates the additive `evidence_summaries` and `evidence_summary_actions` tables, preserving existing records.
 The new table references run and brief and atomically stores validated output,
 exact context, server-assigned handle-to-record/revision mappings, fixed request,
 UTC timestamp, provider/model/settings, prompt/schema/context versions and SHA-256
@@ -93,8 +93,56 @@ Operators must review the synthesis; no universal factual accuracy is claimed.
 Missing key, quota, network/timeout, validation and storage failures show sanitized
 messages; failed writes roll back and do not create a successful generation or
 replace earlier saved output. No failed-save cache is kept. Provider calls release
-the database read transaction and recheck inputs before saving. Deliberate duplicate
-POSTs can create separate valid records in this slice; deduplication is ticket #41.
+the database transaction and recheck ownership, the completed brief, effective inputs
+and latest saved version before saving. A stale completion is discarded; it cannot
+replace a newer result. Output and provenance are saved together, and a failed
+transaction rolls back without displaying the attempted output as saved.
+
+**Reuse and deliberate regeneration:** Open the saved summary and choose **Generate
+Evidence Summary · reuse saved** to reuse the latest matching version with zero
+provider calls, including when the key is missing or Gemini is unavailable. Choose
+**Regenerate Evidence Summary** to request a new immutable saved version. The page
+shows its UTC timestamp, without review-status controls or a history interface.
+If no matching version exists, the latest saved version is labeled **Historical
+saved summary**. It remains readable after input/settings changes or a failed
+regeneration; it is never presented as current. Returning to earlier effective
+inputs selects their latest matching version, even if a newer historical version
+exists for other inputs. Catalog updates alone do not change retained evidence.
+
+The SHA-256 fingerprint uses deterministic sorted-key JSON containing the exact
+transmitted retained context and full retained-payload identities, server-owned
+source/record/revision mappings, saved change framing, fixed request, actual system
+task and schema, prompt/schema/context versions, provider, model, temperature and
+output-token setting. API secrets and transport timeout are excluded: neither
+changes the requested content. Context bounds are enforced before reuse or calls.
+Fingerprints never authorize access; every read/write checks browser/run ownership.
+Separate runs of the same Incident Case cannot reuse one another's output.
+
+Each rendered action has a signed random identity bound to browser, run, brief,
+effective fingerprint, operation and latest saved version. A durable metadata-only
+receipt consumes the action before HTTP; repeating it cannot make another call,
+including after failure or restart. A fresh page offers a new deliberate action.
+Failed receipts contain no generated output and do not support retry-saving.
+Old unsubmitted pages are rejected when inputs or the latest saved version change.
+Repeated successful actions reopen storage; the page always selects the latest
+appropriate saved version. Concurrent actions for a run are rejected while one is
+in progress. No provider retries, failed-save output cache or response cookies exist.
+
+**Deployment scope:** Run exactly one Python server process (threads are supported).
+The in-flight guard is process-local, shared across app instances in that process;
+it is not a distributed lock. Multiple worker processes or hosts are unsupported
+for simultaneous-call prevention. Durable receipts deduplicate sequential replays
+across restarts; an action interrupted by a crash stays consumed. This course
+implementation deliberately adds no Redis, task queue or distributed infrastructure.
+Ownership/input/latest-version checks happen again after HTTP in a fresh short
+transaction. Other investigation edits must not be coordinated through multiple
+server processes while a summary is being saved.
+
+To demonstrate with a completed investigation: generate once, record the displayed
+UTC timestamp, then click Generate again and observe the same saved timestamp.
+Click Regenerate from the refreshed page and observe a new saved timestamp/version.
+The controlled Flask-client checks assert the exact call and saved-row counts;
+these steps do not constitute live-provider or MySQL release proof (#42).
 
 Run `python -m pytest tests/test_evidence_summary.py -q` for the controlled-provider
 vertical flow (real Flask, retrieval, adapter payload, validation and persistence).

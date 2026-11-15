@@ -187,6 +187,17 @@ class EvidenceSummary(db.Model):
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
 
 
+class EvidenceSummaryAction(db.Model):
+    """Durable submission receipt; never stores an unsaved provider response."""
+
+    __tablename__ = "evidence_summary_actions"
+
+    id = db.Column(db.String(36), primary_key=True)
+    run_id = db.Column(db.String(36), db.ForeignKey("investigation_runs.id"), nullable=False, index=True)
+    summary_id = db.Column(db.Integer, db.ForeignKey("evidence_summaries.id"), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
+
+
 class SearchTelemetry(db.Model):
     __tablename__ = "search_telemetry"
 

@@ -10,11 +10,17 @@
     {% if error %}<p class="workflow-message error" role="alert">{{ error }}</p>{% endif %}
     <p>Synthesize the retained primary Incident Case and its attached Industry Guidance or Research with AI. The summary explains relationships, scope differences and evidence gaps; saved IT Change metadata cannot establish local conditions. Only public evidence and fictional or sanitized saved IT Change metadata may be sent.</p>
     <p>This does not change the manually assigned Risk Level, Review Status, original brief conclusions, or production-approval boundaries.</p>
-    {% if not saved %}<form method="post"><button type="submit">Generate Evidence Summary</button></form>{% endif %}
+    <p>Generate reuses a matching saved summary without spending provider quota. Regenerate deliberately requests a new version and may consume free quota. Previous saved work remains available if it fails.</p>
+    <form method="post">
+      <button type="submit" name="summary_action" value="{{ actions.generate }}">Generate Evidence Summary{% if matches %} · reuse saved{% endif %}</button>
+      {% if saved %}<button type="submit" name="summary_action" value="{{ actions.regenerate }}">Regenerate Evidence Summary</button>{% endif %}
+    </form>
   </article>
   {% if saved %}
   <article class="workflow-panel">
     <h2>AI-generated Evidence Summary</h2>
+    {% if matches %}<p role="status">Saved summary matches the current effective inputs. Generate will reuse it without calling Gemini.</p>
+    {% else %}<p role="status">Historical saved summary: inputs or generation settings differ, or current inputs are unavailable. This is previous saved work, not a summary of the current effective inputs.</p>{% endif %}
     <p>Saved {{ saved.created_at.strftime('%Y-%m-%d %H:%M:%S') }} UTC · {{ saved.provider }} / {{ saved.model }}</p>
     <p>Excerpts below are retained curated evidence, not publisher quotations. Excerpt matching does not prove that a claim follows from the evidence; an Operator must review it.</p>
     {% for name, section in saved.output.items() %}

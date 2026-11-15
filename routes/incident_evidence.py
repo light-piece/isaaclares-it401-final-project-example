@@ -5,11 +5,15 @@ from uuid import uuid4
 
 from flask import abort, redirect, render_template, request, session, url_for
 from sqlalchemy.exc import SQLAlchemyError
+from werkzeug.exceptions import HTTPException
 
 from extensions import db
-from models import EvidenceRevision, EvidenceSummary, IncidentCase, InvestigationBrief, InvestigationRun
-from services.evidence_summary import completed_brief, generate_summary
+from models import EvidenceRevision, IncidentCase, InvestigationBrief, InvestigationRun
+from services.evidence_summary import (
+    build_context, completed_brief, fingerprint, generate_summary, saved_summaries, summary_actions,
+)
 from services.evidence_summary_contract import SummaryError
+from services.gemini_summary import GeminiSummaryProvider
 from services.evidence_catalog import CATALOG
 from services.evidence_library import pending_revision, seed_reviewed_catalog, source_snapshot, store_pending
 from services.incident_investigation import (
@@ -49,7 +53,7 @@ def register_incident_routes(app, load_it_changes):
         status = 200
         if request.method == "POST":
             try:
-                generate_summary(run_id, brief_id, owner, app.config)
+                generate_summary(run_id, brief_id, owner, app.config, request.form.get("summary_action"))
             except SummaryError as exc:
                 db.session.rollback()
                 app.logger.warning("evidence_summary: generation_rejected")
@@ -58,15 +62,26 @@ def register_incident_routes(app, load_it_changes):
                 db.session.rollback()
                 app.logger.warning("evidence_summary: persistence_failure")
                 error, status = "The Evidence Summary could not be saved. No new summary was saved; try again later.", 503
+            except HTTPException:
+                raise
             except Exception:
                 db.session.rollback()
                 app.logger.warning("evidence_summary: generation_failure")
                 error, status = "Evidence Summary generation failed. No new summary was saved; try again later.", 503
             else:
                 return redirect(url_for("evidence_summary", run_id=run_id, brief_id=brief_id), code=303)
-        saved = db.session.scalar(db.select(EvidenceSummary).filter_by(run_id=run_id, brief_id=brief_id)
-            .order_by(EvidenceSummary.id.desc()))
-        return render_template("evidence_summary.html", run=run, brief=brief, saved=saved, error=error), status
+        # Refresh authorization and display state after a failed or stale completion.
+        run, brief = completed_brief(run_id, brief_id, owner)
+        digest = None
+        try:
+            context, mapping = build_context(run, brief, app.config)
+            digest = fingerprint(context, mapping, GeminiSummaryProvider(app.config))
+        except SummaryError:
+            pass  # Historical saved work remains readable with unsuitable current inputs.
+        saved, matches, latest_id = saved_summaries(run_id, brief_id, digest)
+        actions = summary_actions(run_id, brief_id, owner, digest, latest_id, app.config)
+        return render_template("evidence_summary.html", run=run, brief=brief, saved=saved,
+            matches=matches, actions=actions, error=error), status
 
     def activate(run):
         session["investigation_run"] = run.id

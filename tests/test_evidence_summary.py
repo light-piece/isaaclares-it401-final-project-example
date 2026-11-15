@@ -32,6 +32,10 @@ def journey(tmp_path, monkeypatch):
         context = json.loads(kwargs["json"]["contents"][0]["parts"][1]["text"])
         cause = context["sources"]["S1"]["cause"]
         output = {
+            "overview": {"text": "The retained incident links a network failure to its reported cause.",
+                "citations": [{"source": "S1", "field": "cause", "excerpt": cause}]},
+            "key_takeaways": [{"concept": "incident_mechanism", "text": "The retained incident describes a network failure.",
+                "citations": [{"source": "S1", "field": "cause", "excerpt": cause}]}],
             "incident_mechanism": {"status": "supported", "limitations": "Historical incident only.",
                 "claims": [{"text": "The retained incident describes a network failure.",
                     "citations": [{"source": "S1", "field": "cause", "excerpt": cause}]}]},
@@ -72,7 +76,11 @@ def test_generate_persists_provenance_and_reopens_without_provider(journey):
     response = submit(client, endpoint, follow_redirects=True)
     assert response.status_code == 200
     assert b"AI-generated Evidence Summary" in response.data
-    assert b"retained curated evidence" in response.data
+    assert b"retained curated evidence, not publisher quotations" in response.data
+    assert b"<h3>Overview</h3>" in response.data
+    assert b"<h3>Key takeaways</h3>" in response.data
+    assert b'<details class="summary-excerpt">' in response.data
+    assert b'<details class="summary-evidence-detail">' in response.data
     assert b"No guidance transmitted" in response.data
     with app.app_context():
         saved = db.session.scalar(db.select(EvidenceSummary))
@@ -96,7 +104,7 @@ def summaries(app):
         return db.session.scalars(db.select(EvidenceSummary)).all()
 
 
-@pytest.mark.parametrize("problem", ["json", "blank", "extra", "missing", "type", "status", "length", "source", "field", "excerpt", "unsupported_guidance"])
+@pytest.mark.parametrize("problem", ["json", "blank", "extra", "missing", "type", "status", "length", "source", "field", "excerpt", "unsupported_guidance", "too_many_takeaways", "overview_excerpt", "overview_source"])
 def test_invalid_output_is_rejected_without_success_or_storage(journey, monkeypatch, problem):
     app, client, endpoint, calls, transport = journey
 
@@ -105,6 +113,12 @@ def test_invalid_output_is_rejected_without_success_or_storage(journey, monkeypa
         section = response.output["incident_mechanism"]
         if problem == "json":
             response.json = lambda: {"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "not JSON"}]}}]}
+        elif problem == "too_many_takeaways":
+            response.output["key_takeaways"] *= 4
+        elif problem == "overview_excerpt":
+            response.output["overview"]["citations"][0]["excerpt"] = "invented-reference-or-excerpt"
+        elif problem == "overview_source":
+            response.output["overview"]["citations"][0]["source"] = "S999"
         elif problem == "blank":
             section["claims"][0]["text"] = " "
         elif problem == "extra":

@@ -12,7 +12,7 @@ from models import EvidenceRevision, IncidentCase, InvestigationBrief, Investiga
 from services.evidence_summary import (
     build_context, completed_brief, fingerprint, generate_summary, saved_summaries, summary_actions,
 )
-from services.evidence_summary_contract import SummaryError
+from services.evidence_summary_contract import SECTIONS, SummaryError
 from services.gemini_summary import GeminiSummaryProvider
 from services.evidence_catalog import CATALOG
 from services.evidence_library import pending_revision, seed_reviewed_catalog, source_snapshot, store_pending
@@ -81,7 +81,7 @@ def register_incident_routes(app, load_it_changes):
         saved, matches, latest_id = saved_summaries(run_id, brief_id, digest)
         actions = summary_actions(run_id, brief_id, owner, digest, latest_id, app.config)
         return render_template("evidence_summary.html", run=run, brief=brief, saved=saved,
-            matches=matches, actions=actions, error=error), status
+            matches=matches, actions=actions, error=error, sections=SECTIONS), status
 
     def activate(run):
         session["investigation_run"] = run.id

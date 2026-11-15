@@ -1,5 +1,11 @@
 {% extends "workspace_base.html" %}
 {% block title %}Evidence Summary · InfraRisk Analyzer{% endblock %}
+{% macro citations(items) -%}
+  {% for cite in items %}{% set source = saved.source_mapping.get(cite.source, {}) %}
+    <a class="summary-citation" href="#source-{{ cite.source }}" aria-label="Source {{ cite.source }}: {{ source.title or 'retained evidence' }}, field {{ cite.field }}">{{ cite.source }}</a>
+    <details class="summary-excerpt"><summary>View retained excerpt</summary><p><strong>{{ source.title or 'Retained evidence' }} · {{ cite.field }}</strong></p><blockquote>{{ cite.excerpt }}</blockquote><p>Curated retained evidence, not a publisher quotation.</p></details>
+  {% endfor %}
+{%- endmacro %}
 {% block content %}
 <section class="bind-workflow evidence-summary">
   <header class="bind-hero"><p class="eyebrow">Completed Investigation Brief</p><h1>Evidence Summary</h1>
@@ -8,7 +14,7 @@
   </header>
   <article class="workflow-panel">
     {% if error %}<p class="workflow-message error" role="alert">{{ error }}</p>{% endif %}
-    <p>Synthesize the retained primary Incident Case and its attached Industry Guidance or Research with AI. The summary explains relationships, scope differences and evidence gaps; saved IT Change metadata cannot establish local conditions. Only public evidence and fictional or sanitized saved IT Change metadata may be sent.</p>
+    <p>Synthesize retained Incident Case evidence and related Industry Guidance or Research. Evidence explains the sources and their limits; it does not establish local conditions.</p>
     <p>This does not change the manually assigned Risk Level, Review Status, original brief conclusions, or production-approval boundaries.</p>
     <p>Generate reuses a matching saved summary without spending provider quota. Regenerate deliberately requests a new version and may consume free quota. Previous saved work remains available if it fails.</p>
     <form method="post">
@@ -17,24 +23,50 @@
     </form>
   </article>
   {% if saved %}
-  <article class="workflow-panel">
+  <article class="workflow-panel summary-result">
     <h2>AI-generated Evidence Summary</h2>
     {% if matches %}<p role="status">Saved summary matches the current effective inputs. Generate will reuse it without calling Gemini.</p>
     {% else %}<p role="status">Historical saved summary: inputs or generation settings differ, or current inputs are unavailable. This is previous saved work, not a summary of the current effective inputs.</p>{% endif %}
     <p>Saved {{ saved.created_at.strftime('%Y-%m-%d %H:%M:%S') }} UTC · {{ saved.provider }} / {{ saved.model }}</p>
-    <p>Excerpts below are retained curated evidence, not publisher quotations. Excerpt matching does not prove that a claim follows from the evidence; an Operator must review it.</p>
-    {% for name, section in saved.output.items() %}
-    <section><h3>{{ name|replace('_', ' ')|capitalize }}</h3><p>{{ section.status|replace('_', ' ') }} · {{ section.limitations }}</p>
-      {% for claim in section.claims %}<p>{{ claim.text }}</p>
-      <ul>{% for cite in claim.citations %}{% set source = saved.source_mapping[cite.source] %}
-        <li><a href="#source-{{ cite.source }}">{{ cite.source }} · {{ source.title }}</a> · {{ cite.field }}<blockquote>{{ cite.excerpt }}</blockquote></li>
-      {% endfor %}</ul>{% endfor %}
-    </section>
-    {% endfor %}
-    <h3>Retained source references</h3>
-    <ul>{% for handle, source in saved.source_mapping.items() %}<li id="source-{{ handle }}">{{ handle }} · {{ source.source_type or 'Retained evidence' }} · {% if source.url %}<a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">{{ source.title }}</a>{% else %}{{ source.title }}{% endif %}{% if source.record_id is not none %} · record {{ source.record_id }}{% endif %} · revision {{ source.revision_id if source.revision_id is not none else 'legacy retained snapshot' }}{% if source.retained_identity %}<details><summary>Retained source identity</summary><code>{{ source.retained_identity }}</code></details>{% endif %}</li>{% endfor %}</ul>
+    <p>Source citations link to retained references. Excerpts below are retained curated evidence, not publisher quotations. Citation matching does not prove that a claim follows from its source; an Operator must review it.</p>
+    {% if saved.output.overview is defined %}
+      <section class="summary-overview"><h3>Overview</h3><p>{{ saved.output.overview.text }} {{ citations(saved.output.overview.citations) }}</p></section>
+      {% if saved.output.key_takeaways %}<section class="summary-takeaways"><h3>Key takeaways</h3><ol>
+        {% for takeaway in saved.output.key_takeaways %}<li><span class="summary-concept">{{ takeaway.concept|replace('_', ' ')|capitalize }}</span> · {{ takeaway.text }} {{ citations(takeaway.citations) }}</li>{% endfor %}
+      </ol></section>{% endif %}
+      {% set limits = namespace(present=false) %}{% for name in sections %}{% if saved.output[name].limitations %}{% set limits.present = true %}{% endif %}{% endfor %}
+      {% if limits.present %}<section class="summary-uncertainty"><h3>Evidence limits and gaps</h3>
+        {% for name in sections %}{% set section = saved.output[name] %}
+          {% if section.limitations %}<p><span class="summary-concept">{{ name|replace('_', ' ')|capitalize }}</span> · {{ section.limitations }}</p>{% endif %}
+        {% endfor %}
+      </section>{% endif %}
+      <details class="summary-evidence-detail"><summary>Explore evidence concepts and retained claims</summary>
+        {% for name in sections %}{% set section = saved.output[name] %}
+          {% if section.claims or section.limitations %}<section class="summary-concept-detail"><h4>{{ name|replace('_', ' ')|capitalize }}</h4>
+            {% for claim in section.claims %}<p>{{ claim.text }} {{ citations(claim.citations) }}</p>{% endfor %}
+          </section>{% endif %}
+        {% endfor %}
+      </details>
+    {% else %}
+      <p>This saved summary uses the earlier output format and is retained as historical work.</p>
+      {% for name, section in saved.output.items() %}
+        {% if name in sections %}<section><h3>{{ name|replace('_', ' ')|capitalize }}</h3><p>{{ section.status|replace('_', ' ') }} · {{ section.limitations }}</p>
+          {% for claim in section.claims %}<p>{{ claim.text }} {{ citations(claim.citations) }}</p>{% endfor %}
+        </section>{% endif %}
+      {% endfor %}
+    {% endif %}
+    <details class="summary-source-list"><summary>All retained source references</summary>
+      <ul>{% for handle, source in saved.source_mapping.items() %}<li id="source-{{ handle }}">{{ handle }} · {{ source.source_type or 'Retained evidence' }} · {% if source.url %}<a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">{{ source.title }}</a>{% else %}{{ source.title }}{% endif %}{% if source.record_id is not none %} · record {{ source.record_id }}{% endif %} · revision {{ source.revision_id if source.revision_id is not none else 'legacy retained snapshot' }}{% if source.retained_identity %}<details><summary>Retained source identity</summary><code>{{ source.retained_identity }}</code></details>{% endif %}</li>{% endfor %}</ul>
+    </details>
     <details><summary>Validated structured output</summary><pre>{{ saved.output|tojson(indent=2) }}</pre></details>
   </article>
   {% endif %}
 </section>
+{% if saved %}<script>
+  document.addEventListener('click', function (event) {
+    const citation = event.target.closest('a.summary-citation');
+    if (!citation) return;
+    document.querySelector('.summary-source-list').open = true;
+  });
+</script>{% endif %}
 {% endblock %}

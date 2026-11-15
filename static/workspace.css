@@ -3,6 +3,19 @@
 .evidence-summary .workflow-panel { min-width: 0; overflow-wrap: anywhere; }
 .evidence-summary pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .evidence-summary blockquote { border-left: 3px solid #70e8f2; margin: 12px 0; padding-left: 14px; }
+.evidence-summary .summary-overview { background: rgba(9, 27, 42, .5); border-left: 3px solid #70e8f2; border-radius: 8px; margin: 18px 0; padding: 16px 20px; }
+.evidence-summary .summary-overview h3, .evidence-summary .summary-takeaways h3 { margin-top: 0; }
+.evidence-summary .summary-takeaways li { margin: 12px 0; }
+.evidence-summary .summary-uncertainty { background: rgba(52, 40, 17, .28); border-left: 3px solid #ffc64a; border-radius: 8px; margin: 18px 0; padding: 14px 18px; }
+.evidence-summary .summary-uncertainty h3 { margin-top: 0; }
+.evidence-summary .summary-concept { color: #b7e9ef; font-size: .8rem; font-weight: 750; text-transform: capitalize; }
+.evidence-summary .summary-citation { background: #17384a; border: 1px solid #47788c; border-radius: 999px; color: #b7e9ef; display: inline-block; font-size: .75rem; font-weight: 800; margin: 0 2px; min-width: 30px; padding: 2px 8px; text-align: center; text-decoration: none; }
+.evidence-summary .summary-citation:focus-visible, .evidence-summary details > summary:focus-visible { outline: 3px solid #70e8f2; outline-offset: 3px; }
+.evidence-summary .summary-excerpt { display: inline-block; font-size: .8rem; margin: 0 4px; vertical-align: middle; }
+.evidence-summary .summary-excerpt > summary, .evidence-summary .summary-evidence-detail > summary, .evidence-summary .summary-source-list > summary { color: #b7e9ef; cursor: pointer; font-weight: 700; }
+.evidence-summary .summary-excerpt[open] { background: rgba(9, 27, 42, .6); border: 1px solid #365875; border-radius: 8px; display: block; margin: 10px 0; padding: 12px 16px; }
+.evidence-summary .summary-concept-detail { border-top: 1px solid #365875; margin-top: 14px; padding-top: 8px; }
+.evidence-summary .summary-source-list { border-top: 1px solid #365875; margin-top: 22px; padding-top: 16px; }
 .review-experience { isolation: isolate; position: relative; }
 .review-experience::before { background: radial-gradient(ellipse at 90% 12%, rgba(34, 221, 235, .07), transparent 42%), linear-gradient(135deg, #091522, #0d2032 58%, #17172d); content: ""; inset: 0 calc(50% - 50vw); position: absolute; z-index: -2; }
 .workspace-highways { inset: 0 calc(50% - 50vw); overflow: hidden; pointer-events: none; z-index: -1; }

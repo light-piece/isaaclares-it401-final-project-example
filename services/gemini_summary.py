@@ -57,7 +57,13 @@ class GeminiSummaryProvider:
             if candidate.get("finishReason") != "STOP":
                 raise ValueError("unfinished")
             parts = candidate["content"]["parts"]
-            if not parts or any(set(part) != {"text"} or not isinstance(part["text"], str) for part in parts):
+            if not parts or any(
+                not isinstance(part, dict)
+                or set(part) - {"text", "thoughtSignature"}
+                or not isinstance(part.get("text"), str)
+                or ("thoughtSignature" in part and not isinstance(part["thoughtSignature"], str))
+                for part in parts
+            ):
                 raise ValueError("empty")
             raw = "".join(part["text"] for part in parts)
             if not raw.strip() or len(raw) > self.max_chars:

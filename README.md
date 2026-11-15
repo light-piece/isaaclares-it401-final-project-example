@@ -90,7 +90,7 @@ the database from a separate app instance.
 | Generated output plus provenance storage | Tables initialized; automated summary tests cover atomic storage, reuse and failures |
 | Missing-key and other reliability cases | Covered by automated checks; missing key is also the current live setup |
 | Genuine generated example and MySQL output/provenance proof | Pending a dedicated Gemini key and an actual successful generation; currently no generated summary is claimed |
-| A5 screenshots and submission PDF | Still pending under release #42; existing A3/A4 artifacts remain historical |
+| A5 screenshots and submission PDF | Three real AI captures are included below; current search/error captures and final PDF remain pending under release #42 |
 
 To exercise A5 manually, search `network traffic`, open the AWS Incident Case,
 start an investigation, work through its evidence steps, associate a sample IT
@@ -101,6 +101,23 @@ key the application shows the unavailable message and saves no fake AI output.
 After a real success, Generate reuses the saved result and Regenerate deliberately
 requests a new immutable version. Check the timestamp, retained references and
 expandable validated JSON for the assignment evidence.
+
+### Captured A5 AI evidence
+
+These real browser captures document the successful generated result, quota-saving
+reuse, retained source references, and validated structured output:
+
+![Saved Evidence Summary reuse notice and timestamp](docs/screenshots/a5-ai-summary-reuse.png)
+
+![Generated Evidence Summary with source citations](docs/screenshots/a5-ai-summary-generated.png)
+
+![Retained source references and validated structured JSON](docs/screenshots/a5-ai-summary-json.png)
+
+The remaining evidence checklist is a search-page capture, a provider-error or
+missing-key capture, and a final PDF containing the A5 workflow, prompt design,
+validation, persistence metadata, limitations, and these screenshots. Existing A4
+search and error captures remain historical evidence and should be replaced with
+current A5 captures when the final report needs to show the same run.
 
 ## Generate or regenerate an Evidence Summary (A5.3)
 

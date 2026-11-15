@@ -87,3 +87,39 @@ of the output contract; live quality assessment remains release #42 work.
 Relevant and contradictory claims in the tests are intentionally controlled. Tests
 cannot demonstrate that the live model will synthesize well. Do not interpret quote
 matching or passing fixtures as truthful synthesis guarantees.
+
+## Verification
+
+- Flask summary suite: **43 passed** (32 existing and 11 added cases).
+- Full regression suite: **214 passed** in 17.29 seconds, including A4 search,
+  investigations, retained revisions and BIND behavior.
+- Python `compileall` for configuration, models, routes and services, and
+  `git diff --check`: passed. No static typechecking configuration or command is
+  present; compilation verifies syntax only.
+- Provider transport is controlled in tests; authorization, SQLAlchemy context
+  retrieval, validation, atomic storage and page rendering execute normally.
+  Live Gemini quality and actual MySQL persistence are not claimed here.
+
+## Standards review
+
+Independent review against starting commit
+`b9eb50cf3de78b3540e41adb3e4aeca7ecbe2e92`: **0 findings**.
+
+The diff preserves `CONTEXT.md` terminology, the existing production-decision
+boundary, and ADR 0005’s retained-evidence behavior. Legacy attribution uses
+retained payload identities without resolving mutable replacement rows. No
+documented-standard violations or actionable baseline smells found.
+
+## Spec review
+
+Independent review against issue #40: **0 findings**.
+
+The diff implements retained guidance/research retrieval, stable legacy attribution,
+whole-set bounds, versioned synthesis prompt, cross-source citation validation,
+atomic provenance storage, historical reopening, and source-linked rendering.
+Incident-only behavior remains supported. Flask coverage and documentation address
+the requested cases. The manual baseline comparison clearly identifies controlled
+examples; live model quality and MySQL proof remain release #42 work. Semantic
+correctness limits are disclosed without treating excerpt matching as entailment.
+
+Review totals: Standards **0**, Spec **0**; no outstanding defect on either axis.

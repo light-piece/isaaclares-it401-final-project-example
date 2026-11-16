@@ -8,12 +8,12 @@ from services.evidence_summary_contract import FIXED_REQUEST, OUTPUT_SCHEMA, SYS
 
 
 def provider_schema(schema):
-    """Strip string-length keywords unsupported by Gemini's JSON Schema subset."""
+    """Strip length and array-bound keywords from Gemini's narrower schema dialect."""
     if isinstance(schema, dict):
         return {
             key: provider_schema(value)
             for key, value in schema.items()
-            if key not in {"minLength", "maxLength"}
+            if key not in {"minLength", "maxLength", "minItems", "maxItems"}
         }
     if isinstance(schema, list):
         return [provider_schema(value) for value in schema]

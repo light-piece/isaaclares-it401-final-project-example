@@ -1,7 +1,7 @@
 """Versioned retained-evidence synthesis task and structural grounding contract."""
 import json
 
-PROMPT_VERSION = "evidence-synthesis-v3"
+PROMPT_VERSION = "evidence-synthesis-v4"
 SCHEMA_VERSION = "evidence-synthesis-v3"
 CONTEXT_VERSION = "retained-evidence-v2"
 FIXED_REQUEST = "Synthesize this completed investigation's retained incident, guidance and research evidence."
@@ -17,6 +17,10 @@ Every factual claim needs citations to server-assigned source handles, transmitt
 substantive field names and exact nonempty excerpts. Excerpts are retained curated
 evidence, not publisher quotations. Titles, identities, types and dates identify
 sources; they are not substantive support for a mechanism or guidance claim.
+Every key takeaway must contain one to six citations. If no retained excerpt
+supports a proposed takeaway, omit the takeaway; never return an empty citation list.
+For an evidence-gap takeaway, cite retained evidence that establishes the stated
+limit. Do not state an unsupported gap as a factual claim.
 S1 is the only primary Incident Case. Other handles are Industry Guidance or
 Research, never extra incidents. Label each takeaway's evidence concept. Duplicate
 reports do not establish recurrence or failure frequency. The incident lesson is

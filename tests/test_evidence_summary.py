@@ -83,9 +83,11 @@ def test_generate_persists_provenance_and_reopens_without_provider(journey):
     assert b'<details class="summary-evidence-detail">' in response.data
     assert b"No guidance transmitted" in response.data
     response_schema = calls[0]["generationConfig"]["responseJsonSchema"]["properties"]
-    assert response_schema["key_takeaways"]["maxItems"] == 3
+    assert response_schema["key_takeaways"]["type"] == "array"
+    assert "maxItems" not in response_schema["key_takeaways"]
     citations_schema = response_schema["overview"]["properties"]["citations"]
-    assert citations_schema["minItems"] == 1 and citations_schema["maxItems"] == 6
+    assert citations_schema["type"] == "array"
+    assert "minItems" not in citations_schema and "maxItems" not in citations_schema
     with app.app_context():
         saved = db.session.scalar(db.select(EvidenceSummary))
         assert saved.context["sources"]["S1"]["source_type"] == "Incident Evidence"
@@ -108,7 +110,7 @@ def summaries(app):
         return db.session.scalars(db.select(EvidenceSummary)).all()
 
 
-@pytest.mark.parametrize("problem", ["json", "blank", "extra", "missing", "type", "status", "length", "source", "field", "excerpt", "unsupported_guidance", "too_many_takeaways", "overview_excerpt", "overview_source"])
+@pytest.mark.parametrize("problem", ["json", "blank", "extra", "missing", "type", "status", "length", "source", "field", "excerpt", "unsupported_guidance", "too_many_takeaways", "overview_excerpt", "overview_source", "empty_takeaway_citations"])
 def test_invalid_output_is_rejected_without_success_or_storage(journey, monkeypatch, problem):
     app, client, endpoint, calls, transport = journey
 
@@ -123,6 +125,8 @@ def test_invalid_output_is_rejected_without_success_or_storage(journey, monkeypa
             response.output["overview"]["citations"][0]["excerpt"] = "invented-reference-or-excerpt"
         elif problem == "overview_source":
             response.output["overview"]["citations"][0]["source"] = "S999"
+        elif problem == "empty_takeaway_citations":
+            response.output["key_takeaways"].append({"concept": "evidence_gaps", "text": "The sources leave a material uncertainty.", "citations": []})
         elif problem == "blank":
             section["claims"][0]["text"] = " "
         elif problem == "extra":

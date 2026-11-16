@@ -110,7 +110,7 @@ def summaries(app):
         return db.session.scalars(db.select(EvidenceSummary)).all()
 
 
-@pytest.mark.parametrize("problem", ["json", "blank", "extra", "missing", "type", "status", "length", "source", "field", "excerpt", "unsupported_guidance", "too_many_takeaways", "overview_excerpt", "overview_source", "empty_takeaway_citations"])
+@pytest.mark.parametrize("problem", ["json", "blank", "extra", "missing", "type", "status", "length", "source", "field", "excerpt", "unsupported_guidance", "too_many_takeaways", "overview_excerpt", "overview_source", "empty_takeaway_citations", "empty_limitation"])
 def test_invalid_output_is_rejected_without_success_or_storage(journey, monkeypatch, problem):
     app, client, endpoint, calls, transport = journey
 
@@ -119,6 +119,8 @@ def test_invalid_output_is_rejected_without_success_or_storage(journey, monkeypa
         section = response.output["incident_mechanism"]
         if problem == "json":
             response.json = lambda: {"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "not JSON"}]}}]}
+        elif problem == "empty_limitation":
+            response.output["evidence_gaps"]["limitations"] = " "
         elif problem == "too_many_takeaways":
             response.output["key_takeaways"] *= 4
         elif problem == "overview_excerpt":

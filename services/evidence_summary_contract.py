@@ -1,8 +1,8 @@
 """Versioned retained-evidence synthesis task and structural grounding contract."""
 import json
 
-PROMPT_VERSION = "evidence-synthesis-v4"
-SCHEMA_VERSION = "evidence-synthesis-v3"
+PROMPT_VERSION = "evidence-synthesis-v6"
+SCHEMA_VERSION = "evidence-synthesis-v4"
 CONTEXT_VERSION = "retained-evidence-v2"
 FIXED_REQUEST = "Synthesize this completed investigation's retained incident, guidance and research evidence."
 SECTIONS = ("incident_mechanism", "supporting_guidance", "scope_differences", "evidence_gaps")
@@ -38,8 +38,14 @@ missing information that changes interpretation; leave them empty when there is 
 useful limitation. Never turn missing documentation into a claim that a control
 was absent. Saved IT Change metadata is fictional framing, not evidence of local
 technical conditions. Explain what the combined evidence leaves unknown without
-inventing local facts, controls or next actions. Insufficient evidence needs no
-fabricated citation: leave claims empty. Every overview/takeaway citation and every
+inventing local facts, controls or next actions. In evidence_gaps, if the context
+does not establish whether the proposed IT Change or local Affected System shares
+the incident condition, set status to insufficient_evidence and provide a
+nonempty limitation that explicitly says local applicability is unknown. This is
+required even with no factual claims or citations. Every insufficient_evidence or
+not_applicable section must provide a concise, nonempty explanation of the evidence
+limit; an empty claims list is not itself an explanation. Insufficient evidence
+needs no fabricated citation: leave claims empty. Every overview/takeaway citation and every
 section claim must be supported by its exact excerpt. Matching excerpts is not
 proof of entailment. Produce plain text. Do not copy authored conclusions; add
 bounded synthesis. Keep material gaps and qualifications visible.
@@ -141,6 +147,8 @@ def validate_output(raw, context, max_chars):
     for name in SECTIONS:
         section = output[name]
         if (section["status"] == "supported") != bool(section["claims"]):
+            raise SummaryError(INVALID_OUTPUT)
+        if section["status"] != "supported" and not section["limitations"].strip():
             raise SummaryError(INVALID_OUTPUT)
         if len(context["sources"]) == 1 and name in ("supporting_guidance", "scope_differences") and section["status"] != "insufficient_evidence":
             raise SummaryError(INVALID_OUTPUT)

@@ -1,9 +1,11 @@
-# InfraRisk Analyzer — A5.3: Evidence Summary Reuse
+# InfraRisk Analyzer — A5 Evidence Summary
 
-**Student:** Isaac Lares · **Course:** IT 401 · **Assignment:** A5 in progress
+**Student:** Isaac Lares · **Course:** IT 401 · **Assignment:** A5 release evidence
 
 **Development branch:** `isaaclares-it401-a5`. The A4 evidence below remains historical;
-A5 live/MySQL submission proof is tracked separately in release ticket #42.
+current A5 workflow, live-generation and MySQL evidence is recorded in the
+[release verification](docs/a5-release-verification.md) and
+[submission PDF](docs/submission/InfraRisk-Analyzer-A5.pdf).
 
 ## Current local MySQL setup
 
@@ -88,36 +90,42 @@ the database from a separate app instance.
 | Stored retrieval, ranking, filters and pagination | Reconstructed corpus and real MySQL verification passed |
 | Grounded summarization, prompts and structured validation | Implemented and covered by controlled-provider tests |
 | Generated output plus provenance storage | Tables initialized; automated summary tests cover atomic storage, reuse and failures |
-| Missing-key and other reliability cases | Covered by automated checks; missing key is also the current live setup |
-| Genuine generated example and MySQL output/provenance proof | Pending a dedicated Gemini key and an actual successful generation; currently no generated summary is claimed |
-| A5 screenshots and submission PDF | Three real AI captures are included below; current search/error captures and final PDF remain pending under release #42 |
+| Missing-key and other reliability cases | Covered by automated checks; the current UI error path preserves the earlier MySQL result |
+| Genuine generated example and MySQL output/provenance proof | One real Gemini structured result is saved as MySQL row 3 with request, source/revision, model, UTC time, and prompt/schema/context versions; later prompt/schema hardening is not yet live-verified |
+| A5 screenshots and submission PDF | Current search, saved-summary, validated-output, and missing-key failure captures are included below and in the A5 PDF |
+| Provider project billing | The API key and real call were verified; project billing status cannot be inspected from this workspace and must be confirmed in Google AI Studio/Cloud Console |
 
 To exercise A5 manually, search `network traffic`, open the AWS Incident Case,
 start an investigation, work through its evidence steps, associate a sample IT
-Change, and open **Evidence Summary** from the completed brief. Add a dedicated
-`GEMINI_API_KEY` to the ignored `.env` and restart the app before attempting real
-generation. Use a project without billing enabled as described below. Without a
-key the application shows the unavailable message and saves no fake AI output.
+Change, and open **Evidence Summary** from the completed brief. This workstation
+has an ignored local `GEMINI_API_KEY`; fresh installations must configure one and
+restart the app. Confirm the project has billing disabled before a real call.
+Without a key the application shows the unavailable message and saves no fake AI output.
 After a real success, Generate reuses the saved result and Regenerate deliberately
 requests a new immutable version. Check the timestamp, retained references and
 expandable validated JSON for the assignment evidence.
 
-### Captured A5 AI evidence
+### Captured A5 evidence
 
-These real browser captures document the successful generated result, quota-saving
-reuse, retained source references, and validated structured output:
+These browser captures come from current Flask/Jinja responses and the MySQL-backed
+investigation. The saved result is labeled historical in the current UI because the
+prompt/schema contract was hardened after that successful live generation. The
+current contract rejects missing evidence-gap explanations; a subsequent provider
+attempt did not save a result.
 
-![Saved Evidence Summary reuse notice and timestamp](docs/screenshots/a5-ai-summary-reuse.png)
+![Search page with the AWS Incident Case selected](docs/screenshots/a5-final-search.png)
 
-![Generated Evidence Summary with source citations](docs/screenshots/a5-ai-summary-generated.png)
+![Saved real Gemini Evidence Summary with retained citations](docs/screenshots/a5-final-generated.png)
 
-![Retained source references and validated structured JSON](docs/screenshots/a5-ai-summary-json.png)
+![Persisted structured JSON from the initial live generation](docs/screenshots/a5-final-structured.png)
 
-The remaining evidence checklist is a search-page capture, a provider-error or
-missing-key capture, and a final PDF containing the A5 workflow, prompt design,
-validation, persistence metadata, limitations, and these screenshots. Existing A4
-search and error captures remain historical evidence and should be replaced with
-current A5 captures when the final report needs to show the same run.
+![Missing-key message with the previous saved summary preserved](docs/screenshots/a5-final-error.png)
+
+![Evidence Summary on a true 390-pixel mobile viewport](docs/screenshots/a5-final-mobile.png)
+
+The [release record](docs/a5-release-verification.md) lists exact commands and
+results, rubric evidence, the live-generation quality review, and remaining
+account-side checks. The A5 PDF contains these screenshots with concise captions.
 
 ## Generate or regenerate an Evidence Summary (A5.3)
 
@@ -255,16 +263,16 @@ server processes while a summary is being saved.
 To demonstrate with a completed investigation: generate once, record the displayed
 UTC timestamp, then click Generate again and observe the same saved timestamp.
 Click Regenerate from the refreshed page and observe a new saved timestamp/version.
-The controlled Flask-client checks assert the exact call and saved-row counts;
-these steps do not constitute live-provider or MySQL release proof (#42).
+The controlled Flask-client checks assert the exact provider-call and saved-row
+counts. The [release record](docs/a5-release-verification.md) includes the actual
+Gemini/MySQL verification and its limitations.
 
 Run `python -m pytest tests/test_evidence_summary.py -q` for the controlled-provider
 vertical flow (real Flask, retrieval, adapter payload, validation and persistence).
 These are simulated provider results, never live intelligence. They cover incident-only,
 guidance comparisons, mixed types, missing fields, invalid citations and whole-set
 bounds before provider invocation. See [A5.2 context and quality notes](docs/a5-guidance-synthesis.md)
-for the included/excluded fields and manual baseline comparison. Release #42 owns
-live generated examples, screenshots and MySQL proof. The [A5.1 audit](docs/a5-incident-summary-audit.md)
+for the included/excluded fields and manual baseline comparison. The [A5.1 audit](docs/a5-incident-summary-audit.md)
 and [verification record](docs/a5-incident-summary-verification.md) remain historical.
 
 ## Historical A4 implementation and evidence

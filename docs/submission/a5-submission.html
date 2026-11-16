@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>InfraRisk Analyzer — IT 401 A5 Evidence Summary</title>
+  <style>
+    @page { size: Letter; margin: .55in .58in .62in; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #183044; font: 10pt/1.48 Arial, sans-serif; }
+    h1, h2, h3 { color: #0c3449; line-height: 1.18; break-after: avoid; }
+    h1 { font-size: 28pt; margin: 0 0 12pt; }
+    h2 { border-bottom: 2px solid #b4d4da; font-size: 17pt; margin: 22pt 0 9pt; padding-bottom: 5pt; }
+    h3 { font-size: 12pt; margin: 15pt 0 5pt; }
+    p { margin: 7pt 0; orphans: 3; widows: 3; }
+    ul { margin: 5pt 0 9pt; padding-left: 18pt; }
+    li { margin: 4pt 0; }
+    a { color: #006b7d; overflow-wrap: anywhere; }
+    code { background: #edf3f5; font: 8.5pt Menlo, monospace; overflow-wrap: anywhere; }
+    pre { background: #edf3f5; border-left: 4px solid #12a4a7; font: 9pt/1.5 Menlo, monospace; padding: 12pt; white-space: pre-wrap; }
+    table { border-collapse: collapse; font-size: 8.3pt; line-height: 1.4; margin: 9pt 0 14pt; width: 100%; }
+    thead { display: table-header-group; }
+    th { background: #123b50; color: white; text-align: left; }
+    td, th { border: 1px solid #c5d5dc; padding: 6pt; vertical-align: top; overflow-wrap: anywhere; }
+    tbody tr:nth-child(even) { background: #f1f6f8; }
+    tr { break-inside: avoid; }
+    figure { margin: 8pt 0; break-inside: avoid; }
+    figure img { display: block; max-height: 7.15in; margin: 0 auto; object-fit: contain; width: 100%; }
+    figcaption { color: #536b7b; font-size: 8.5pt; margin-top: 6pt; text-align: center; }
+    .cover { align-items: flex-start; border-top: 8px solid #0f9fa6; display: flex; flex-direction: column; min-height: 9in; padding: 28pt 15pt; break-after: page; }
+    .kicker { color: #087783; font-size: 11pt; font-weight: 700; letter-spacing: 2pt; text-transform: uppercase; }
+    .cover h1 { font-size: 42pt; letter-spacing: -1.4pt; margin: 32pt 0 12pt; max-width: 430pt; }
+    .subtitle { color: #365b6d; font-size: 19pt; max-width: 390pt; }
+    .cover-meta { margin-top: 28pt; }
+    .cover-box { background: #eff6f7; border-left: 4px solid #d99d2b; margin-top: 32pt; max-width: 450pt; padding: 14pt; }
+    .page { break-before: page; }
+    .note { background: #fff6e4; border-left: 4px solid #dfa334; padding: 10pt 12pt; }
+    .good { background: #edf8f6; border-left: 4px solid #32a995; padding: 10pt 12pt; }
+    .small { color: #536b7b; font-size: 8.4pt; }
+    .screenshot-page { break-before: page; }
+  </style>
+</head>
+<body>
+  <section class="cover">
+    <p class="kicker">IT 401 · Assignment 5</p>
+    <h1>InfraRisk Analyzer</h1>
+    <p class="subtitle">Grounded Evidence Summaries for completed Investigation Briefs</p>
+    <div class="cover-meta"><strong>Isaac Lares</strong><br>Branch: isaaclares-it401-a5<br>Release evidence checked November 15, 2026</div>
+    <div class="cover-box"><strong>What this report demonstrates</strong><br>A real Gemini structured generation was saved and reopened from MySQL. The report records the exact model and prompt versions and also documents a gap found in that first live output, a validator improvement, two unsuccessful follow-up attempts, and the remaining account-side verification.</div>
+  </section>
+
+  <section>
+    <h2>Capability and retrieval workflow</h2>
+    <p>An Operator can request a structured Evidence Summary beside a completed Investigation Brief. It synthesizes the retained primary Incident Case with attached Industry Guidance or Research, explains scope limits and evidence gaps, and cites exact retained excerpts. It does not change the manually assigned Risk Level or approve production work.</p>
+    <pre>Owned completed Investigation Run + matching Brief
+  → exact retained Incident Case and selected Guidance/Research snapshots
+  → allowlisted, bounded context and saved IT Change framing
+  → versioned system task + fixed request + JSON schema
+  → one Gemini structured-output call
+  → schema, source-handle, field, excerpt, and limitation validation
+  → recheck owner and effective inputs
+  → atomic MySQL output and provenance save
+  → escaped, source-linked Evidence Summary page</pre>
+    <p>The browser session owns the run. The server retrieves evidence from its retained snapshots; client-submitted source data cannot establish authorization. Reopening a saved result reads MySQL without another provider call. Regeneration is explicit and preserves earlier versions after failure.</p>
+    <h3>Prompt and context design</h3>
+    <p>The system task treats source fields as untrusted data, prohibits browsing, invented facts, generated Mitigations, local-exposure claims, and production decisions. Context includes source type, title, relevant dates, triggering change, impact, cause, lesson, retained identity and server-owned record/revision mappings. It excludes Pawcket analogies, prewritten Risk Findings, authored brief conclusions, unrelated metadata, secrets and mutable replacement rows.</p>
+    <p>Default bounds cover six selected sources, 4,000 characters per field and 20,000 serialized context characters. Oversized evidence is rejected before generation; records are not silently omitted or truncated. Prompt, schema and context versions are persisted with each successful result.</p>
+    <h3>Structured output and validation</h3>
+    <p>The JSON contract contains an overview, key takeaways, incident mechanism, supporting guidance, scope differences and evidence gaps. Positive claims must cite a known transmitted field and exact nonempty excerpt. Supported cross-source comparisons require the primary Incident Case and supporting source. Empty claim lists are valid for insufficient evidence, but current validation now requires those sections to explain the limitation.</p>
+    <p>Exact quote matching is not semantic entailment. The Operator must assess whether a source truly supports the claim and whether relevant evidence was omitted. Output is escaped in the UI and the validated JSON can be inspected without exposing raw provider payloads.</p>
+  </section>
+
+  <section class="page">
+    <h2>Live generation and MySQL evidence</h2>
+    <div class="good"><strong>Successful real run:</strong> Gemini model <code>gemini-3.5-flash-lite</code>, saved MySQL summary row 3, generated at 2026-11-16 00:53:57 UTC. Prompt <code>evidence-synthesis-v4</code>, schema <code>evidence-synthesis-v3</code>, context <code>retained-evidence-v2</code>. Source: public AWS Incident Case record 1, retained revision 1. Framing: fictional Change Ticket <code>CHG-1051</code>.</div>
+    <p>The row includes the fixed request, full bounded transmitted context, exact source mapping and retained identity, UTC time, model/provider, prompt/schema/context versions and effective-input fingerprint. The same owning Flask client reopened the saved result after persistence. Additive initialization printed that existing records were preserved; a later read-only query found summary IDs 1, 2 and 3.</p>
+    <h3>Manual review and correction</h3>
+    <p>The first live output connected the network capacity change to replica isolation and service impact. It cited exact source excerpts and correctly said no guidance or cross-source comparison was available. It left the evidence-gaps limitation blank, so it did not explicitly state that local applicability was unknown. The output was accepted by the earlier schema, but that was not sufficient for the acceptance criterion.</p>
+    <p>The current prompt is <code>evidence-synthesis-v6</code>, and current schema validation is <code>evidence-synthesis-v4</code>. Every insufficient-evidence or not-applicable section needs a nonempty explanation; the prompt specifically requires an unknown-local-applicability statement when local evidence is absent. A Flask-client regression verifies blank explanations are rejected.</p>
+    <div class="note"><strong>Current live limitation:</strong> The first follow-up call was rejected as invalid/unsupported output. A later call returned the application’s provider-unavailable message. Neither replaced or deleted the prior row. The saved v4/v3 result is therefore labeled Historical in the current interface; a successful live result under v6/v4 remains outstanding.</div>
+    <p>One real result is useful evidence of provider, route, context, validation and MySQL integration, not proof of model accuracy. The manual fixture review additionally covers related and unrelated guidance, missing fields, source-type distinctions, scope limits, missing-versus-absent controls, and a false claim paired with a genuine excerpt.</p>
+    <h3>Reliability and saved work</h3>
+    <p>Controlled tests cover missing credentials, quota, timeouts, invalid output, authorization, storage rollback, reuse without a provider call, regeneration and stale actions. The real current UI was also exercised with a missing-key configuration: it displayed a safe error and left the earlier saved summary readable.</p>
+    <p>Keyboard verification used Tab through the primary navigation, motion control, brief link, and summary action. Focused controls remained visible and exposed a focus outline.</p>
+  </section>
+
+  <section class="screenshot-page">
+    <h2>Search and generated Evidence Summary</h2>
+    <figure><img src="../screenshots/a5-final-search.png" alt="AWS Incident Case returned by current stored-evidence search"><figcaption>Search of stored, source-attributed evidence. The query reads retained database records.</figcaption></figure>
+    <figure><img src="../screenshots/a5-final-generated.png" alt="Saved Gemini Evidence Summary rendered by the application"><figcaption>Saved real Gemini output with source citation and explicit Historical label after prompt/schema version changes.</figcaption></figure>
+  </section>
+
+  <section class="screenshot-page">
+    <h2>Mobile presentation</h2>
+    <p>The page was rendered with Chrome DevTools emulation at 390 × 1100 CSS pixels. The document and body widths both measured 390px; the wider strokes belong to clipped decorative background paths.</p>
+    <figure><img src="../screenshots/a5-final-mobile.png" alt="Evidence Summary rendered at a 390-pixel mobile viewport"><figcaption>Mobile view of the saved Evidence Summary and regeneration controls.</figcaption></figure>
+  </section>
+
+  <section class="screenshot-page">
+    <h2>Validated structured output</h2>
+    <figure><img src="../screenshots/a5-final-structured.png" alt="Expanded structured JSON from the saved historical generation"><figcaption>Persisted structured JSON from the initial successful v4/v3 run. Its blank evidence-gap limitation is visible and was the defect addressed by the current validator.</figcaption></figure>
+  </section>
+
+  <section class="screenshot-page">
+    <h2>Error handling and prior-result preservation</h2>
+    <figure><img src="../screenshots/a5-final-error.png" alt="Missing API key message while the previous saved summary remains available"><figcaption>Missing-key failure in the current UI. The earlier MySQL result remains visible and is labeled historical.</figcaption></figure>
+  </section>
+
+  <section class="page">
+    <h2>Verification and rubric evidence map</h2>
+    <table>
+      <thead><tr><th>Rubric area</th><th>Evidence</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>Retrieval workflow · 15</td><td>Stored search, owned completed investigation, bounded retained context, real rendered result</td><td>Verified</td></tr>
+        <tr><td>Intelligent capability · 20</td><td>Four-section summary, one successful live response, corrected evidence-gap rule</td><td>Partial: current v6/v4 live generation remains outstanding</td></tr>
+        <tr><td>Prompt/context · 15</td><td>Versioned task, fixed request, allowlisted evidence and field/source/total bounds</td><td>Verified in implementation/tests; current prompt needs live confirmation</td></tr>
+        <tr><td>Structured output · 15</td><td>JSON schema, exact excerpt/source checks, nonempty limitation rule, controlled invalid-output tests</td><td>Verified in tests; live example predates v4 schema</td></tr>
+        <tr><td>Storage · 10</td><td>Actual MySQL output, request, time, model, versions, source record/revision and fingerprint</td><td>Verified</td></tr>
+        <tr><td>Reliability · 10</td><td>Safe failure, rollback, reuse, ownership and stale-action tests; saved result survives missing-key failure</td><td>Verified</td></tr>
+        <tr><td>Organization · 5</td><td>Separate Flask route, coordinator/context service, provider adapter, contract, model and template</td><td>Verified</td></tr>
+        <tr><td>Documentation · 10</td><td>README, release record, screenshots, PDF and explicit limitations</td><td>Delivered; confirm project billing setting</td></tr>
+      </tbody>
+    </table>
+    <p>Focused summary suite: 77 passed in 4.17s. Full suite: 249 passed in 8.29s, no skips. Python compile check and <code>git diff --check</code> passed. There is no configured static type checker.</p>
+    <h3>Provider terms and boundaries</h3>
+    <p>The API key is configured locally and was never printed or committed. The Google project’s billing setting cannot be inspected from this workspace; confirm billing is disabled before another call. Google’s free-tier terms state that submitted content and generated responses may be used to improve products. Send only public educational evidence and fictional or sanitized Change metadata. Free access and quotas are model- and project-specific and can change.</p>
+    <p>Current sources: <a href="https://ai.google.dev/gemini-api/docs/pricing">Gemini pricing/free tier</a>, <a href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a>, and <a href="https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite model capabilities</a>.</p>
+    <h3>Run instructions and A6</h3>
+    <p>Start the existing MySQL service, run <code>.venv/bin/flask --app app init-db</code>, and start Flask on localhost as documented in the README. Configure <code>DATABASE_URL</code>, private <code>SECRET_KEY</code>, and <code>GEMINI_API_KEY</code>. Check project billing is disabled before a live call. The A5 verification script creates one new browser-owned investigation and saved summary.</p>
+    <p>A6 could compare lessons across multiple Incident Cases, suggest candidate Mitigations for human review, and collect usefulness feedback. Those capabilities are future work. InfraRisk Analyzer does not approve production changes, establish local exposure, or guarantee semantic correctness.</p>
+  </section>
+</body>
+</html>

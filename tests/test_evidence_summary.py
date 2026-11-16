@@ -82,6 +82,10 @@ def test_generate_persists_provenance_and_reopens_without_provider(journey):
     assert b'<details class="summary-excerpt">' in response.data
     assert b'<details class="summary-evidence-detail">' in response.data
     assert b"No guidance transmitted" in response.data
+    response_schema = calls[0]["generationConfig"]["responseJsonSchema"]["properties"]
+    assert response_schema["key_takeaways"]["maxItems"] == 3
+    citations_schema = response_schema["overview"]["properties"]["citations"]
+    assert citations_schema["minItems"] == 1 and citations_schema["maxItems"] == 6
     with app.app_context():
         saved = db.session.scalar(db.select(EvidenceSummary))
         assert saved.context["sources"]["S1"]["source_type"] == "Incident Evidence"

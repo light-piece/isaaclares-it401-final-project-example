@@ -8,12 +8,12 @@ from services.evidence_summary_contract import FIXED_REQUEST, OUTPUT_SCHEMA, SYS
 
 
 def provider_schema(schema):
-    """Keep local validation bounds out of Gemini's narrower response-schema dialect."""
+    """Strip string-length keywords unsupported by Gemini's JSON Schema subset."""
     if isinstance(schema, dict):
         return {
             key: provider_schema(value)
             for key, value in schema.items()
-            if key not in {"minLength", "maxLength", "minItems", "maxItems"}
+            if key not in {"minLength", "maxLength"}
         }
     if isinstance(schema, list):
         return [provider_schema(value) for value in schema]

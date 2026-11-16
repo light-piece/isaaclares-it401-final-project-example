@@ -93,7 +93,7 @@ the database from a separate app instance.
 | Missing-key and other reliability cases | Covered by automated checks; the current UI error path preserves the earlier MySQL result |
 | Genuine generated example and MySQL output/provenance proof | One real Gemini structured result is saved as MySQL row 3 with request, source/revision, model, UTC time, and prompt/schema/context versions; later prompt/schema hardening is not yet live-verified |
 | A5 screenshots and submission PDF | Current search, saved-summary, validated-output, and missing-key failure captures are included below and in the A5 PDF |
-| Provider project billing | The API key and real call were verified; project billing status cannot be inspected from this workspace and must be confirmed in Google AI Studio/Cloud Console |
+| Provider project billing | The API key and real call were verified; project billing is $0 using Gemini free tier. |
 
 To exercise A5 manually, search `network traffic`, open the AWS Incident Case,
 start an investigation, work through its evidence steps, associate a sample IT

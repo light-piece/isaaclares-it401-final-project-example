@@ -39,6 +39,11 @@ in the ignored local environment, but this workspace cannot inspect the selected
 Google project’s billing setting. The project owner must confirm billing is
 disabled before further live calls.
 
+**Domain terminology:** “Evidence Summary” is the UI label for generated content
+inside a completed Investigation Brief. It is distinct from the glossary term
+“Risk Summary” and does not introduce a separate domain entity, so the glossary
+remains unchanged.
+
 ## Evidence and commands
 
 | Evidence | Command or artifact | Result |

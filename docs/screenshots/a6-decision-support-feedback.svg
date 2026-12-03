@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1080" viewBox="0 0 1440 1080">
+<rect width="1440" height="1080" fill="#091522"/>
+<rect x="0" y="0" width="1440" height="42" fill="#07111c"/>
+<circle cx="24" cy="21" r="6" fill="#e87873"/><circle cx="45" cy="21" r="6" fill="#e6b754"/><circle cx="66" cy="21" r="6" fill="#68bd89"/>
+<rect x="220" y="9" width="1000" height="24" rx="12" fill="#122639"/>
+<text x="565" y="26" fill="#9db6c9" font-family="Arial, sans-serif" font-size="12" font-weight="400">localhost · InfraRisk Analyzer A6 demonstration</text>
+<rect x="0" y="42" width="1440" height="1038" fill="#0d2032"/>
+<rect x="0" y="42" width="1440" height="5" fill="#36c5d4"/>
+<text x="78" y="98" fill="#82e8ed" font-family="Arial, sans-serif" font-size="15" font-weight="700">INFRA RISK ANALYZER</text>
+<text x="78" y="148" fill="#effaff" font-family="Arial, sans-serif" font-size="34" font-weight="700">Feedback and persisted decision telemetry</text>
+<text x="78" y="183" fill="#a9c0cf" font-family="Arial, sans-serif" font-size="15" font-weight="400">Completed Investigation Brief · DEMO-A6-01 · Educational demonstration data</text>
+<rect x="78" y="220" width="1284" height="730" rx="14" fill="#122639" stroke="#365875"/>
+<text x="100" y="252" fill="#82e8ed" font-family="Arial, sans-serif" font-size="12" font-weight="700">OPERATOR FEEDBACK</text>
+<text x="100" y="284" fill="#effaff" font-family="Arial, sans-serif" font-size="20" font-weight="700">Record your decision</text>
+<text x="104" y="325" fill="#effaff" font-family="Arial, sans-serif" font-size="19" font-weight="700">How did you respond to the primary recommendation?</text>
+<rect x="104" y="366" width="1200" height="50" rx="8" fill="#0b1e2e" stroke="#365875"/>
+<circle cx="128" cy="391" r="8" fill="#0b1e2e" stroke="#70e8f2" stroke-width="2"/>
+<text x="153" y="397" fill="#d9e8f2" font-family="Arial, sans-serif" font-size="15" font-weight="600">Accept the primary step</text>
+<rect x="104" y="431" width="1200" height="50" rx="8" fill="#0b1e2e" stroke="#365875"/>
+<circle cx="128" cy="456" r="8" fill="#0b1e2e" stroke="#70e8f2" stroke-width="2"/>
+<text x="153" y="462" fill="#d9e8f2" font-family="Arial, sans-serif" font-size="15" font-weight="600">Choose an alternative</text>
+<rect x="104" y="496" width="1200" height="50" rx="8" fill="#0b1e2e" stroke="#365875"/>
+<circle cx="128" cy="521" r="8" fill="#0b1e2e" stroke="#70e8f2" stroke-width="2"/>
+<text x="153" y="527" fill="#d9e8f2" font-family="Arial, sans-serif" font-size="15" font-weight="600">Reject the recommendation</text>
+<text x="104" y="585" fill="#effaff" font-family="Arial, sans-serif" font-size="14" font-weight="700">Which alternative did you choose?  (only if selected above)</text>
+<rect x="104" y="600" width="1200" height="42" rx="8" fill="#0b1e2e" stroke="#54758a"/>
+<text x="120" y="627" fill="#d9e8f2" font-family="Arial, sans-serif" font-size="14" font-weight="400">Choose an alternative</text>
+<text x="104" y="678" fill="#effaff" font-family="Arial, sans-serif" font-size="14" font-weight="700">HOW USEFUL WAS THIS COMPARISON?  (required)</text>
+<circle cx="111" cy="718" r="18" fill="#0d2032" stroke="#70e8f2"/>
+<text x="107" y="724" fill="#effaff" font-family="Arial, sans-serif" font-size="14" font-weight="700">1</text>
+<circle cx="168" cy="718" r="18" fill="#0d2032" stroke="#70e8f2"/>
+<text x="164" y="724" fill="#effaff" font-family="Arial, sans-serif" font-size="14" font-weight="700">2</text>
+<circle cx="225" cy="718" r="18" fill="#0d2032" stroke="#70e8f2"/>
+<text x="221" y="724" fill="#effaff" font-family="Arial, sans-serif" font-size="14" font-weight="700">3</text>
+<circle cx="282" cy="718" r="18" fill="#165263" stroke="#70e8f2"/>
+<text x="278" y="724" fill="#effaff" font-family="Arial, sans-serif" font-size="14" font-weight="700">4</text>
+<circle cx="339" cy="718" r="18" fill="#0d2032" stroke="#70e8f2"/>
+<text x="335" y="724" fill="#effaff" font-family="Arial, sans-serif" font-size="14" font-weight="700">5</text>
+<text x="420" y="724" fill="#a9c0cf" font-family="Arial, sans-serif" font-size="14" font-weight="400">1 = Not useful</text>
+<text x="1080" y="724" fill="#a9c0cf" font-family="Arial, sans-serif" font-size="14" font-weight="400">5 = Very useful</text>
+<text x="104" y="778" fill="#effaff" font-family="Arial, sans-serif" font-size="14" font-weight="700">Optional comment</text>
+<rect x="104" y="794" width="1200" height="68" rx="8" fill="#071522" stroke="#54758a"/>
+<text x="120" y="834" fill="#8199aa" font-family="Arial, sans-serif" font-size="14" font-weight="400">What helped or was missing? Avoid sensitive or production details.</text>
+<rect x="104" y="884" width="270" height="46" rx="8" fill="#155363" stroke="#70e8f2"/>
+<text x="124" y="913" fill="#effaff" font-family="Arial, sans-serif" font-size="15" font-weight="700">Save decision and rating</text>
+<text x="80" y="986" fill="#a9c0cf" font-family="Arial, sans-serif" font-size="15" font-weight="400">Saved telemetry: response · selected step · confidence · rating · comment · UTC timestamp</text>
+</svg>

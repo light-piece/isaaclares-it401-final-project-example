@@ -1,0 +1,3 @@
+# Keep decision support separate from generated summaries
+
+The A5 Evidence Summary remains the application's intelligent feature and source of evidence. A6 derives a small set of bounded Next Review Steps deterministically from the completed Investigation Brief and current, matching summary instead of asking Gemini to generate another recommendation; this keeps the ranking inspectable, avoids a second unvalidated model output, and respects A5's prohibition on generated next actions. Each Operator response stores a snapshot of what was shown so later evaluation does not depend on mutable source data.

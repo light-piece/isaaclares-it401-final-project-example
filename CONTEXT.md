@@ -140,6 +140,18 @@ _Avoid_: Alert, verdict, automatic finding
 A concise human-readable conclusion containing the investigated case or change, source evidence, risk finding, remaining uncertainty, missing control, and recommended next checks.
 _Avoid_: Approval decision, incident ticket, score
 
+**Next Review Step**:
+A bounded action an Operator can take to reduce uncertainty or examine a Risk Finding before deciding how to proceed with an IT Change.
+_Avoid_: Automated mitigation, approval recommendation, generated command
+
+**Evidence Support**:
+How directly the current retained evidence supports considering a Next Review Step, including relevant evidence gaps and scope limits. It does not express the probability that a step is correct or that a local system is affected.
+_Avoid_: Accuracy score, risk probability, model confidence
+
+**Decision Support Record**:
+A timestamped record of the Next Review Step shown to an Operator and the Operator's response, usefulness rating, and optional comment.
+_Avoid_: Approval Record, Risk Level, Audit Trail
+
 **Pawcket**:
 The fictional orange network-professor cat who guides an investigation through an illustrated, interactive character, brief step-specific hints, purposeful reactions, and optional plain-language explanations. Pawcket may challenge reasoning but never makes an approval decision or attacks the Operator's identity or intelligence.
 _Avoid_: Autonomous analyst, approval agent, chatbot verdict

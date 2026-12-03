@@ -1,0 +1,343 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R 8 0 R 10 0 R 12 0 R 14 0 R] /Count 5 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Length 3056 >>
+stream
+0.035 0.082 0.133 rg
+0 0 612 792 re f
+0.212 0.773 0.831 rg
+0 782 612 10 re f
+BT /F2 9 Tf 0.510 0.910 0.929 rg 1 0 0 1 46 754 Tm (A6 DECISION SUPPORT) Tj ET
+BT /F2 23 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 724 Tm (From AI summary to a human decision) Tj ET
+0.212 0.345 0.459 RG 1 w 46 708 m 566 708 l S
+BT /F1 8 Tf 0.561 0.655 0.718 rg 1 0 0 1 46 25 Tm (Isaac Lares | IT 401 | InfraRisk Analyzer | 24 November 2026) Tj ET
+BT /F1 8 Tf 0.561 0.655 0.718 rg 1 0 0 1 542 25 Tm (1) Tj ET
+BT /F2 13 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 680 Tm (A6 release evidence) Tj ET
+BT /F1 10 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 654 Tm (InfraRisk Analyzer helps an Operator choose a useful next review step after an A5 source-) Tj ET
+BT /F1 10 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 640 Tm (backed Evidence Summary. It explains the basis, compares alternatives, communicates evidence) Tj ET
+BT /F1 10 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 626 Tm (support, and records the Operator's response.) Tj ET
+BT /F2 14 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 580 Tm (Decision workflow) Tj ET
+0.071 0.149 0.224 rg
+0.212 0.345 0.459 RG 1 w
+62 527 490 31 re B
+BT /F2 9 Tf 0.851 0.910 0.949 rg 1 0 0 1 75 538 Tm (1  Operator request and completed Investigation Brief) Tj ET
+0.439 0.910 0.949 RG 1.5 w 306 526 m 306 512 l S
+0.071 0.149 0.224 rg
+0.212 0.345 0.459 RG 1 w
+62 480 490 31 re B
+BT /F1 9 Tf 0.851 0.910 0.949 rg 1 0 0 1 75 491 Tm (2  Retrieve retained Incident Case, Industry Guidance, and Research) Tj ET
+0.439 0.910 0.949 RG 1.5 w 306 479 m 306 465 l S
+0.071 0.149 0.224 rg
+0.212 0.345 0.459 RG 1 w
+62 433 490 31 re B
+BT /F1 9 Tf 0.851 0.910 0.949 rg 1 0 0 1 75 444 Tm (3  Generate and save the A5 Evidence Summary with citations) Tj ET
+0.439 0.910 0.949 RG 1.5 w 306 432 m 306 418 l S
+0.071 0.149 0.224 rg
+0.212 0.345 0.459 RG 1 w
+62 386 490 31 re B
+BT /F1 9 Tf 0.851 0.910 0.949 rg 1 0 0 1 75 397 Tm (4  Match summary to current inputs; explain Brief-based review steps) Tj ET
+0.439 0.910 0.949 RG 1.5 w 306 385 m 306 371 l S
+0.071 0.149 0.224 rg
+0.212 0.345 0.459 RG 1 w
+62 339 490 31 re B
+BT /F1 9 Tf 0.851 0.910 0.949 rg 1 0 0 1 75 350 Tm (5  Compare evidence support and select, accept, or reject) Tj ET
+0.439 0.910 0.949 RG 1.5 w 306 338 m 306 324 l S
+0.071 0.149 0.224 rg
+0.212 0.345 0.459 RG 1 w
+62 292 490 31 re B
+BT /F2 9 Tf 0.851 0.910 0.949 rg 1 0 0 1 75 303 Tm (6  Persist shown options, confidence, response, rating, comment, and time) Tj ET
+BT /F2 12 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 220 Tm (Decision problem) Tj ET
+BT /F1 10 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 201 Tm (The Operator must decide which bounded review step to take without treating a public) Tj ET
+BT /F1 10 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 187 Tm (Incident Case as proof of local exposure or as production approval.) Tj ET
+BT /F2 12 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 150 Tm (Target user) Tj ET
+BT /F1 10 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 131 Tm (Junior sysadmin, network-ops practitioner, or DevOps learner preparing or reviewing an IT) Tj ET
+BT /F1 10 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 117 Tm (Change.) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 5 0 R >>
+endobj
+7 0 obj
+<< /Length 2904 >>
+stream
+0.035 0.082 0.133 rg
+0 0 612 792 re f
+0.212 0.773 0.831 rg
+0 782 612 10 re f
+BT /F2 9 Tf 0.510 0.910 0.929 rg 1 0 0 1 46 754 Tm (A6 INTERFACE PREVIEW 1) Tj ET
+BT /F2 23 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 724 Tm (Recommendation and supporting evidence) Tj ET
+0.212 0.345 0.459 RG 1 w 46 708 m 566 708 l S
+BT /F1 8 Tf 0.561 0.655 0.718 rg 1 0 0 1 46 25 Tm (Isaac Lares | IT 401 | InfraRisk Analyzer | 24 November 2026) Tj ET
+BT /F1 8 Tf 0.561 0.655 0.718 rg 1 0 0 1 542 25 Tm (2) Tj ET
+BT /F1 9 Tf 0.663 0.753 0.812 rg 1 0 0 1 46 686 Tm (Representative screen view generated from the A6 local demonstration data.) Tj ET
+0.071 0.149 0.224 rg
+0.212 0.345 0.459 RG 1 w
+46 536 520 130 re B
+BT /F2 14 Tf 0.937 0.980 1.000 rg 1 0 0 1 62 645 Tm (AI-generated Evidence Summary) Tj ET
+BT /F1 8 Tf 0.616 0.714 0.788 rg 1 0 0 1 62 622 Tm (Current saved summary | Gemini output retained from A5) Tj ET
+BT /F1 9 Tf 0.780 0.851 0.902 rg 1 0 0 1 62 594 Tm (The Incident Case describes a deleted volume and a deletion policy that could have) Tj ET
+BT /F1 9 Tf 0.780 0.851 0.902 rg 1 0 0 1 62 580 Tm (protected it.) Tj ET
+BT /F2 8 Tf 1.000 0.831 0.467 rg 1 0 0 1 62 553 Tm (Evidence gap: local applicability is unknown.) Tj ET
+0.063 0.165 0.235 rg
+0.341 0.741 0.788 RG 1 w
+46 294 520 220 re B
+BT /F2 8 Tf 0.510 0.910 0.929 rg 1 0 0 1 62 489 Tm (HUMAN DECISION SUPPORT) Tj ET
+BT /F2 19 Tf 0.937 0.980 1.000 rg 1 0 0 1 62 463 Tm (Choose a next review step) Tj ET
+BT /F2 8 Tf 0.510 0.910 0.929 rg 1 0 0 1 62 426 Tm (PRIMARY NEXT STEP) Tj ET
+BT /F2 12 Tf 0.937 0.980 1.000 rg 1 0 0 1 62 403 Tm (Investigation Brief next check) Tj ET
+BT /F1 9 Tf 0.780 0.851 0.902 rg 1 0 0 1 62 383 Tm (Compare the proposed change with the documented deletion policy and recovery) Tj ET
+BT /F1 9 Tf 0.780 0.851 0.902 rg 1 0 0 1 62 369 Tm (procedure.) Tj ET
+BT /F1 8 Tf 0.827 0.890 0.929 rg 1 0 0 1 62 340 Tm (Why first: this is the completed Brief's authored next check.) Tj ET
+0.494 0.369 0.110 rg
+1.000 0.831 0.467 RG 1 w
+62 305 70 22 re B
+BT /F2 8 Tf 1.000 0.878 0.604 rg 1 0 0 1 75 312 Tm (MEDIUM) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 143 312 Tm (Cited evidence with scope limitations) Tj ET
+BT /F2 11 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 260 Tm (Relevant retained excerpt) Tj ET
+0.051 0.125 0.196 rg
+0.212 0.345 0.459 RG 1 w
+46 145 520 96 re B
+BT /F2 8 Tf 0.510 0.910 0.929 rg 1 0 0 1 62 220 Tm (S1 | AWS EBS volume incident | cause) Tj ET
+BT /F1 9 Tf 0.780 0.851 0.902 rg 1 0 0 1 62 197 Tm (The operator error deleted the volume, but the volume should have been protected) Tj ET
+BT /F1 9 Tf 0.780 0.851 0.902 rg 1 0 0 1 62 183 Tm (by a deletion policy.) Tj ET
+BT /F1 8 Tf 1.000 0.831 0.467 rg 1 0 0 1 46 115 Tm (The excerpt supports the reported incident pattern. It does not establish that the) Tj ET
+BT /F1 8 Tf 1.000 0.831 0.467 rg 1 0 0 1 46 101 Tm (proposed IT Change or local Affected System shares the same condition.) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 7 0 R >>
+endobj
+9 0 obj
+<< /Length 4945 >>
+stream
+0.035 0.082 0.133 rg
+0 0 612 792 re f
+0.212 0.773 0.831 rg
+0 782 612 10 re f
+BT /F2 9 Tf 0.510 0.910 0.929 rg 1 0 0 1 46 754 Tm (A6 INTERFACE PREVIEW 2) Tj ET
+BT /F2 23 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 724 Tm (Alternatives, comparison, and confidence) Tj ET
+0.212 0.345 0.459 RG 1 w 46 708 m 566 708 l S
+BT /F1 8 Tf 0.561 0.655 0.718 rg 1 0 0 1 46 25 Tm (Isaac Lares | IT 401 | InfraRisk Analyzer | 24 November 2026) Tj ET
+BT /F1 8 Tf 0.561 0.655 0.718 rg 1 0 0 1 542 25 Tm (3) Tj ET
+BT /F1 8 Tf 0.663 0.753 0.812 rg 1 0 0 1 46 686 Tm (The primary step comes from next_checks; alternatives come from Brief uncertainty and missing_control.) Tj ET
+0.071 0.149 0.224 rg
+0.212 0.345 0.459 RG 1 w
+46 520 165 135 re B
+BT /F2 7 Tf 0.510 0.910 0.929 rg 1 0 0 1 58 637 Tm (PRIMARY) Tj ET
+BT /F2 11 Tf 0.937 0.980 1.000 rg 1 0 0 1 58 616 Tm (Investigation Brief next check) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 58 596 Tm (Compare the proposed change) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 58 585 Tm (with the deletion policy and) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 58 574 Tm (recovery procedure.) Tj ET
+BT /F1 7 Tf 0.616 0.714 0.788 rg 1 0 0 1 58 554 Tm (Matched A5 concept: incident_mechanism) Tj ET
+BT /F2 8 Tf 1.000 0.831 0.467 rg 1 0 0 1 58 536 Tm (Evidence Support: MEDIUM) Tj ET
+0.071 0.149 0.224 rg
+0.212 0.345 0.459 RG 1 w
+223 520 165 135 re B
+BT /F2 7 Tf 0.510 0.910 0.929 rg 1 0 0 1 235 637 Tm (ALTERNATIVE 1) Tj ET
+BT /F2 11 Tf 0.937 0.980 1.000 rg 1 0 0 1 235 616 Tm (Remaining uncertainty) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 235 596 Tm (The public case does not) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 235 585 Tm (establish whether the local) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 235 574 Tm (system has the same) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 235 563 Tm (configuration.) Tj ET
+BT /F1 7 Tf 0.616 0.714 0.788 rg 1 0 0 1 235 554 Tm (Matched A5 concept: evidence_gaps) Tj ET
+BT /F2 8 Tf 1.000 0.831 0.467 rg 1 0 0 1 235 536 Tm (Evidence Support: MEDIUM) Tj ET
+0.071 0.149 0.224 rg
+0.212 0.345 0.459 RG 1 w
+400 520 166 135 re B
+BT /F2 7 Tf 0.510 0.910 0.929 rg 1 0 0 1 412 637 Tm (ALTERNATIVE 2) Tj ET
+BT /F2 11 Tf 0.937 0.980 1.000 rg 1 0 0 1 412 616 Tm (Missing-control question) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 412 596 Tm (Confirm deletion protection and) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 412 585 Tm (recovery steps are documented) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 412 574 Tm (for this change.) Tj ET
+BT /F1 7 Tf 0.616 0.714 0.788 rg 1 0 0 1 412 554 Tm (Matched A5 concept: supporting_guidance) Tj ET
+BT /F2 8 Tf 1.000 0.831 0.467 rg 1 0 0 1 412 536 Tm (Evidence Support: MEDIUM) Tj ET
+BT /F2 12 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 486 Tm (Comparison criteria) Tj ET
+0.071 0.149 0.224 rg
+0.212 0.345 0.459 RG 1 w
+46 334 520 128 re B
+BT /F2 9 Tf 0.510 0.910 0.929 rg 1 0 0 1 62 438 Tm (Option) Tj ET
+BT /F2 9 Tf 0.510 0.910 0.929 rg 1 0 0 1 235 438 Tm (Brief basis) Tj ET
+BT /F2 9 Tf 0.510 0.910 0.929 rg 1 0 0 1 405 438 Tm (Evidence Support) Tj ET
+0.212 0.345 0.459 RG 0.6 w 60 421 m 552 421 l S
+BT /F1 8 Tf 0.827 0.890 0.929 rg 1 0 0 1 62 408 Tm (Primary) Tj ET
+BT /F1 8 Tf 0.827 0.890 0.929 rg 1 0 0 1 235 408 Tm (next_checks) Tj ET
+BT /F2 8 Tf 1.000 0.831 0.467 rg 1 0 0 1 405 408 Tm (Medium) Tj ET
+0.212 0.345 0.459 RG 0.6 w 60 390 m 552 390 l S
+BT /F1 8 Tf 0.827 0.890 0.929 rg 1 0 0 1 62 377 Tm (Alternative 1) Tj ET
+BT /F1 8 Tf 0.827 0.890 0.929 rg 1 0 0 1 235 377 Tm (uncertainty) Tj ET
+BT /F2 8 Tf 1.000 0.831 0.467 rg 1 0 0 1 405 377 Tm (Medium) Tj ET
+0.212 0.345 0.459 RG 0.6 w 60 359 m 552 359 l S
+BT /F1 8 Tf 0.827 0.890 0.929 rg 1 0 0 1 62 346 Tm (Alternative 2) Tj ET
+BT /F1 8 Tf 0.827 0.890 0.929 rg 1 0 0 1 235 346 Tm (missing_control) Tj ET
+BT /F2 8 Tf 1.000 0.831 0.467 rg 1 0 0 1 405 346 Tm (Medium) Tj ET
+BT /F2 12 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 302 Tm (Confidence rule) Tj ET
+BT /F1 9 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 282 Tm (Confidence is calculated for each option from claims matching that option's A5 concepts.) Tj ET
+BT /F1 9 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 268 Tm (High requires two or more retained sources and no limitation in those matching sections.) Tj ET
+BT /F1 9 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 254 Tm (Medium means a concept-matched claim with one source or a relevant limitation. Low means) Tj ET
+BT /F1 9 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 240 Tm (only general overview context. No usable citations means no comparison. Local applicability) Tj ET
+BT /F1 9 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 226 Tm (remains unknown at every level.) Tj ET
+0.188 0.157 0.090 rg
+0.722 0.557 0.235 RG 1 w
+46 130 520 66 re B
+BT /F1 9 Tf 1.000 0.878 0.604 rg 1 0 0 1 61 174 Tm (Evidence Support is not probability of correctness or local exposure. Citation) Tj ET
+BT /F1 9 Tf 1.000 0.878 0.604 rg 1 0 0 1 61 160 Tm (matching does not establish entailment; inspect sources and limitations.) Tj ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 9 0 R >>
+endobj
+11 0 obj
+<< /Length 3850 >>
+stream
+0.035 0.082 0.133 rg
+0 0 612 792 re f
+0.212 0.773 0.831 rg
+0 782 612 10 re f
+BT /F2 9 Tf 0.510 0.910 0.929 rg 1 0 0 1 46 754 Tm (A6 INTERFACE PREVIEW 3) Tj ET
+BT /F2 23 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 724 Tm (Decision feedback and persisted telemetry) Tj ET
+0.212 0.345 0.459 RG 1 w 46 708 m 566 708 l S
+BT /F1 8 Tf 0.561 0.655 0.718 rg 1 0 0 1 46 25 Tm (Isaac Lares | IT 401 | InfraRisk Analyzer | 24 November 2026) Tj ET
+BT /F1 8 Tf 0.561 0.655 0.718 rg 1 0 0 1 542 25 Tm (4) Tj ET
+BT /F1 9 Tf 0.663 0.753 0.812 rg 1 0 0 1 46 686 Tm (One submission captures the Operator's response to the exact options displayed.) Tj ET
+0.071 0.149 0.224 rg
+0.212 0.345 0.459 RG 1 w
+46 347 520 315 re B
+BT /F2 11 Tf 0.937 0.980 1.000 rg 1 0 0 1 62 637 Tm (How did you respond to the primary recommendation?) Tj ET
+0.043 0.118 0.180 rg
+0.212 0.345 0.459 RG 1 w
+62 594 486 26 re B
+BT /F1 8 Tf 0.827 0.890 0.929 rg 1 0 0 1 76 603 Tm (\( \) Accept the primary step) Tj ET
+0.043 0.118 0.180 rg
+0.212 0.345 0.459 RG 1 w
+62 557 486 26 re B
+BT /F1 8 Tf 0.827 0.890 0.929 rg 1 0 0 1 76 566 Tm (\( \) Choose an alternative) Tj ET
+0.043 0.118 0.180 rg
+0.212 0.345 0.459 RG 1 w
+62 520 486 26 re B
+BT /F1 8 Tf 0.827 0.890 0.929 rg 1 0 0 1 76 529 Tm (\( \) Reject the recommendation) Tj ET
+BT /F2 8 Tf 0.937 0.980 1.000 rg 1 0 0 1 62 492 Tm (Which alternative did you choose?  \(only if selected above\)) Tj ET
+0.043 0.118 0.180 rg
+0.329 0.459 0.541 RG 1 w
+62 465 486 22 re B
+BT /F1 7 Tf 0.780 0.851 0.902 rg 1 0 0 1 74 472 Tm (Choose an alternative) Tj ET
+BT /F2 8 Tf 0.937 0.980 1.000 rg 1 0 0 1 62 447 Tm (How useful was this comparison?  \(required\)) Tj ET
+0.051 0.125 0.196 rg
+0.439 0.910 0.949 RG 1 w
+62 412 26 25 re B
+BT /F2 8 Tf 0.937 0.980 1.000 rg 1 0 0 1 72 420 Tm (1) Tj ET
+0.051 0.125 0.196 rg
+0.439 0.910 0.949 RG 1 w
+100 412 26 25 re B
+BT /F2 8 Tf 0.937 0.980 1.000 rg 1 0 0 1 110 420 Tm (2) Tj ET
+0.051 0.125 0.196 rg
+0.439 0.910 0.949 RG 1 w
+138 412 26 25 re B
+BT /F2 8 Tf 0.937 0.980 1.000 rg 1 0 0 1 148 420 Tm (3) Tj ET
+0.051 0.125 0.196 rg
+0.439 0.910 0.949 RG 1 w
+176 412 26 25 re B
+BT /F2 8 Tf 0.937 0.980 1.000 rg 1 0 0 1 186 420 Tm (4) Tj ET
+0.051 0.125 0.196 rg
+0.439 0.910 0.949 RG 1 w
+214 412 26 25 re B
+BT /F2 8 Tf 0.937 0.980 1.000 rg 1 0 0 1 224 420 Tm (5) Tj ET
+BT /F1 7 Tf 0.616 0.714 0.788 rg 1 0 0 1 62 397 Tm (1 = Not useful) Tj ET
+BT /F1 7 Tf 0.616 0.714 0.788 rg 1 0 0 1 470 397 Tm (5 = Very useful) Tj ET
+0.082 0.325 0.388 rg
+0.439 0.910 0.949 RG 1 w
+62 358 190 26 re B
+BT /F2 8 Tf 0.937 0.980 1.000 rg 1 0 0 1 75 367 Tm (Save decision and rating) Tj ET
+BT /F2 12 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 325 Tm (Persisted Decision Support Record) Tj ET
+BT /F1 9 Tf 0.827 0.890 0.929 rg 1 0 0 1 60 301 Tm (? Shown recommendation and alternatives, evidence, and displayed confidence) Tj ET
+BT /F1 9 Tf 0.827 0.890 0.929 rg 1 0 0 1 60 277 Tm (? Decision: accept, reject, or select alternative; selected option where applicable) Tj ET
+BT /F1 9 Tf 0.827 0.890 0.929 rg 1 0 0 1 60 253 Tm (? Usefulness rating \(1-5\), optional comment, summary and Brief IDs, UTC timestamp) Tj ET
+BT /F1 9 Tf 0.827 0.890 0.929 rg 1 0 0 1 60 229 Tm (? Snapshot of the options shown so later review is independent of mutable evidence) Tj ET
+BT /F1 9 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 193 Tm (Recent records are visible on the summary page. Ratings are subjective feedback; they do) Tj ET
+BT /F1 9 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 179 Tm (not prove a step was performed or improved an outcome.) Tj ET
+BT /F2 12 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 141 Tm (Future evaluation) Tj ET
+BT /F1 9 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 120 Tm (Use Operator studies to assess clarity and usefulness. Collect follow-up outcomes only) Tj ET
+BT /F1 9 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 106 Tm (when Operators verify them; do not treat user ratings as an accuracy benchmark.) Tj ET
+endstream
+endobj
+12 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 11 0 R >>
+endobj
+13 0 obj
+<< /Length 3743 >>
+stream
+0.035 0.082 0.133 rg
+0 0 612 792 re f
+0.212 0.773 0.831 rg
+0 782 612 10 re f
+BT /F2 9 Tf 0.510 0.910 0.929 rg 1 0 0 1 46 754 Tm (A6 DECISION SUPPORT) Tj ET
+BT /F2 23 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 724 Tm (Reliability, organization, and evaluation) Tj ET
+0.212 0.345 0.459 RG 1 w 46 708 m 566 708 l S
+BT /F1 8 Tf 0.561 0.655 0.718 rg 1 0 0 1 46 25 Tm (Isaac Lares | IT 401 | InfraRisk Analyzer | 24 November 2026) Tj ET
+BT /F1 8 Tf 0.561 0.655 0.718 rg 1 0 0 1 542 25 Tm (5) Tj ET
+BT /F2 11 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 680 Tm (Decision support) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 662 Tm (Target: the Operator. Decision: choose a bounded next review step after a completed Brief) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 651 Tm (and current A5 summary.) Tj ET
+BT /F2 11 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 629 Tm (Explainability) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 611 Tm (The deterministic selection uses next_checks first, then uncertainty and missing_control.) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 600 Tm (Source excerpts support incident context; limits remain visible.) Tj ET
+BT /F2 11 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 578 Tm (Reliability) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 560 Tm (No summary prompts generation. Historical or stale summaries stay readable but have no) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 549 Tm (current comparison. Missing citations or fewer than two usable Brief questions show a no-) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 538 Tm (recommendation state. Gemini failure creates no fabricated result.) Tj ET
+BT /F2 11 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 516 Tm (Feedback persistence) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 498 Tm (DecisionSupportRecord stores shown options, confidence, response, rating, comment,) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 487 Tm (summary/Brief IDs, and timestamp in MySQL. On November 30, the student reported a) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 476 Tm (successful disposable MySQL persistence smoke check.) Tj ET
+BT /F2 11 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 454 Tm (Evaluation) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 436 Tm (The UI makes evidence and alternatives comparable and captures usefulness feedback.) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 425 Tm (Limits include Brief quality, citation entailment, a small set of options, and no) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 414 Tm (verified outcome data.) Tj ET
+BT /F2 11 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 392 Tm (Application organization) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 374 Tm (services/decision_support.py separates DSS rules from A5 retrieval and Gemini generation;) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 363 Tm (routes/incident_evidence.py owns the workflow; models/__init__.py stores telemetry.) Tj ET
+BT /F2 11 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 341 Tm (Future work) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 323 Tm (Study Operator usefulness, refine Brief-to-evidence mapping, and add options only when) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 312 Tm (their source and decision boundary are clear.) Tj ET
+BT /F2 10 Tf 0.510 0.910 0.929 rg 1 0 0 1 46 108 Tm (Representative interface previews) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 90 Tm (Three vector previews accompany this PDF: recommendation and evidence, alternative) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 76 Tm (comparison and confidence, and feedback controls. They are design views based on the) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 62 Tm (delivered template and local educational demonstration data.) Tj ET
+endstream
+endobj
+14 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 13 0 R >>
+endobj
+xref
+0 15
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000148 00000 n 
+0000000218 00000 n 
+0000000293 00000 n 
+0000003401 00000 n 
+0000003537 00000 n 
+0000006493 00000 n 
+0000006629 00000 n 
+0000011626 00000 n 
+0000011763 00000 n 
+0000015666 00000 n 
+0000015804 00000 n 
+0000019600 00000 n 
+trailer
+<< /Size 15 /Root 1 0 R >>
+startxref
+19738
+%%EOF

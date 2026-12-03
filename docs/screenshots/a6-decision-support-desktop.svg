@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1080" viewBox="0 0 1440 1080">
+<rect width="1440" height="1080" fill="#091522"/>
+<rect x="0" y="0" width="1440" height="42" fill="#07111c"/>
+<circle cx="24" cy="21" r="6" fill="#e87873"/><circle cx="45" cy="21" r="6" fill="#e6b754"/><circle cx="66" cy="21" r="6" fill="#68bd89"/>
+<rect x="220" y="9" width="1000" height="24" rx="12" fill="#122639"/>
+<text x="565" y="26" fill="#9db6c9" font-family="Arial, sans-serif" font-size="12" font-weight="400">localhost · InfraRisk Analyzer A6 demonstration</text>
+<rect x="0" y="42" width="1440" height="1038" fill="#0d2032"/>
+<rect x="0" y="42" width="1440" height="5" fill="#36c5d4"/>
+<text x="78" y="98" fill="#82e8ed" font-family="Arial, sans-serif" font-size="15" font-weight="700">INFRA RISK ANALYZER</text>
+<text x="78" y="148" fill="#effaff" font-family="Arial, sans-serif" font-size="34" font-weight="700">Evidence Summary with a primary next step</text>
+<text x="78" y="183" fill="#a9c0cf" font-family="Arial, sans-serif" font-size="15" font-weight="400">Completed Investigation Brief · DEMO-A6-01 · Educational demonstration data</text>
+<rect x="78" y="220" width="1284" height="265" rx="14" fill="#122639" stroke="#365875"/>
+<text x="100" y="252" fill="#82e8ed" font-family="Arial, sans-serif" font-size="12" font-weight="700">CURRENT SAVED SUMMARY</text>
+<text x="100" y="284" fill="#effaff" font-family="Arial, sans-serif" font-size="20" font-weight="700">AI-generated Evidence Summary</text>
+<text x="102" y="328" fill="#c7d9e6" font-family="Arial, sans-serif" font-size="17" font-weight="400">The Incident Case describes a deleted volume and a deletion policy that could have protected it.</text>
+<text x="102" y="387" fill="#ffd477" font-family="Arial, sans-serif" font-size="14" font-weight="400">Evidence gaps · The public case does not establish whether the local Affected System has the same condition.</text>
+<rect x="78" y="515" width="1284" height="390" rx="14" fill="#122639" stroke="#365875"/>
+<text x="100" y="547" fill="#82e8ed" font-family="Arial, sans-serif" font-size="12" font-weight="700">HUMAN DECISION SUPPORT</text>
+<text x="100" y="579" fill="#effaff" font-family="Arial, sans-serif" font-size="20" font-weight="700">Choose a next review step</text>
+<text x="104" y="630" fill="#82e8ed" font-family="Arial, sans-serif" font-size="13" font-weight="700">PRIMARY NEXT STEP</text>
+<text x="104" y="668" fill="#effaff" font-family="Arial, sans-serif" font-size="24" font-weight="700">Investigation Brief next check</text>
+<text x="104" y="705" fill="#c7d9e6" font-family="Arial, sans-serif" font-size="17" font-weight="400">Compare the proposed change with the documented deletion policy and recovery procedure.</text>
+<text x="104" y="782" fill="#d5e5ef" font-family="Arial, sans-serif" font-size="16" font-weight="400">Why this is first: the completed Brief records it as the next check.</text>
+<rect x="104" y="817" width="104" height="34" rx="17" fill="#7e5e1c" stroke="#ffd477"/>
+<text x="130" y="840" fill="#ffe09a" font-family="Arial, sans-serif" font-size="14" font-weight="700">MEDIUM</text>
+<text x="226" y="840" fill="#c7d9e6" font-family="Arial, sans-serif" font-size="15" font-weight="400">Cited evidence is available; scope and local applicability remain limited.</text>
+</svg>

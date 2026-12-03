@@ -14,6 +14,9 @@ from services.evidence_summary import (
 )
 from services.evidence_summary_contract import SECTIONS, SummaryError
 from services.gemini_summary import GeminiSummaryProvider
+from services.decision_support import (
+    build_decision_support, recent_decisions, save_decision,
+)
 from services.evidence_catalog import CATALOG
 from services.evidence_library import pending_revision, seed_reviewed_catalog, source_snapshot, store_pending
 from services.incident_investigation import (
@@ -50,8 +53,9 @@ def register_incident_routes(app, load_it_changes):
         owner = browser_id()
         run, brief = completed_brief(run_id, brief_id, owner)
         error = None
+        feedback_message = None
         status = 200
-        if request.method == "POST":
+        if request.method == "POST" and not request.form.get("decision"):
             try:
                 generate_summary(run_id, brief_id, owner, app.config, request.form.get("summary_action"))
             except SummaryError as exc:
@@ -80,8 +84,24 @@ def register_incident_routes(app, load_it_changes):
             pass  # Historical saved work remains readable with unsuitable current inputs.
         saved, matches, latest_id = saved_summaries(run_id, brief_id, digest)
         actions = summary_actions(run_id, brief_id, owner, digest, latest_id, app.config)
+        decision_support = build_decision_support(brief, saved) if saved and matches else None
+        if request.method == "POST" and request.form.get("decision"):
+            if not saved or not matches:
+                error, status = "Decision feedback requires a current Evidence Summary. Historical summaries remain available for reference.", 409
+            elif decision_support is None:
+                error, status = "No evidence-supported comparison is available to record. Review the Evidence Summary and its source limits.", 422
+            else:
+                try:
+                    save_decision(run_id, brief_id, saved, decision_support, request.form)
+                except ValueError as exc:
+                    error, status = str(exc), 422
+                else:
+                    feedback_message = "Your decision and usefulness rating were saved."
+        decisions = recent_decisions(run_id, brief_id, saved.id) if saved and matches and decision_support else []
         return render_template("evidence_summary.html", run=run, brief=brief, saved=saved,
-            matches=matches, actions=actions, error=error, sections=SECTIONS), status
+            matches=matches, actions=actions, error=error, sections=SECTIONS,
+            decision_support=decision_support, decisions=decisions,
+            feedback_message=feedback_message), status
 
     def activate(run):
         session["investigation_run"] = run.id

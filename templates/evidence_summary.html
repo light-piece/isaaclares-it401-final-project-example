@@ -61,6 +61,94 @@
     <details><summary>Validated structured output</summary><pre>{{ saved.output|tojson(indent=2) }}</pre></details>
   </article>
   {% endif %}
+  {% if not saved %}
+  <article class="workflow-panel decision-unavailable" aria-labelledby="decision-support-title">
+    <h2 id="decision-support-title">Decision Support</h2>
+    <p>Generate a valid Evidence Summary first. Decision Support needs a current saved summary with cited retained evidence and a completed Investigation Brief.</p>
+  </article>
+  {% elif not matches %}
+  <article class="workflow-panel decision-unavailable" aria-labelledby="decision-support-title">
+    <h2 id="decision-support-title">Decision Support</h2>
+    <p>A current recommendation is unavailable because this saved summary is historical. Review the saved output above, then regenerate from the current investigation inputs before recording a decision.</p>
+  </article>
+  {% elif saved and matches %}
+  <section class="workflow-panel decision-support" aria-labelledby="decision-support-title">
+    <p class="eyebrow">Human decision support</p>
+    <h2 id="decision-support-title">Choose a next review step</h2>
+    <p>The options below come from the completed Investigation Brief. The current Evidence Summary provides the cited incident context. These steps help structure review; they do not establish local applicability or approve an IT Change.</p>
+    {% if feedback_message %}<p class="decision-message" role="status">{{ feedback_message }}</p>{% endif %}
+    {% if error and request.form.get('decision') %}<p class="workflow-message error" role="alert">{{ error }}</p>{% endif %}
+    {% if decision_support %}
+      <article class="decision-primary">
+        <p class="decision-label">Primary next step</p>
+        <h3>{{ decision_support.primary.title }}</h3>
+        <p>{{ decision_support.primary.detail }}</p>
+        <p><strong>Why this is first:</strong> {{ decision_support.primary.basis }}</p>
+        <p><strong>Evidence support:</strong> <span class="confidence confidence-{{ decision_support.primary.confidence|lower }}">{{ decision_support.primary.confidence }}</span> · {{ decision_support.primary.confidence_reason }}</p>
+      </article>
+      <h3>Compare the alternatives</h3>
+      <p>{{ decision_support.selection_method }}</p>
+      <div class="decision-options">
+        {% for option in decision_support.options %}
+        <article class="decision-option {% if option.id == 'primary' %}is-primary{% endif %}">
+          <p class="decision-label">{% if option.id == 'primary' %}Primary{% else %}Alternative {{ loop.index0 }}{% endif %}</p>
+          <h4>{{ option.title }}</h4>
+          <p>{{ option.detail }}</p>
+          <dl>
+            <dt>Brief basis</dt><dd>{{ option.basis }}</dd>
+            <dt>Evidence support</dt><dd><span class="confidence confidence-{{ option.confidence|lower }}">{{ option.confidence }}</span></dd>
+            <dt>Confidence meaning</dt><dd>{{ option.confidence_reason }}</dd>
+          </dl>
+          <details class="option-evidence">
+            <summary>Evidence for this option ({{ option.evidence|length }})</summary>
+            <ul>{% for item in option.evidence %}
+              <li><strong>{{ item.source }} · {{ item.title }} · {{ item.field }}</strong>
+                <span>{{ item.relationship }}</span>
+                {% if item.url %}<a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">Source record</a>{% endif %}
+                <blockquote>{{ item.excerpt }}</blockquote>
+              </li>
+            {% endfor %}</ul>
+          </details>
+        </article>
+        {% endfor %}
+      </div>
+      <p class="decision-limitation">{{ decision_support.limitation }}</p>
+      <p>Direct summary evidence is linked to its matching concept. Any context-only excerpt is labeled and does not directly support that Brief question.</p>
+      <form class="decision-feedback" method="post">
+        <fieldset>
+          <legend>How did you respond to the primary recommendation?</legend>
+          <label class="decision-choice"><input type="radio" name="decision" value="accept" required> <span><strong>Accept the primary step</strong><br>{{ decision_support.primary.title }}</span></label>
+          <label class="decision-choice"><input type="radio" name="decision" value="select_alternative" required> <span><strong>Choose an alternative</strong><br>Select this if another review step better fits your decision.</span></label>
+          <label class="decision-choice"><input type="radio" name="decision" value="reject" required> <span><strong>Reject the recommendation</strong><br>Record that none of the suggested steps fits.</span></label>
+        </fieldset>
+        <fieldset class="alternative-picker">
+          <legend>Which alternative did you choose?</legend>
+          {% for option in decision_support.alternatives %}
+          <label class="decision-choice"><input type="radio" name="selected_option" value="{{ option.id }}"> <span><strong>{{ option.title }}</strong><br>{{ option.detail }}</span></label>
+          {% endfor %}
+        </fieldset>
+        <fieldset class="rating-fieldset">
+          <legend>How useful was this comparison? <span aria-hidden="true">(required)</span></legend>
+          <div class="rating-options">
+            {% for value in range(1, 6) %}<label><input type="radio" name="usefulness_rating" value="{{ value }}" required><span>{{ value }}</span></label>{% endfor %}
+          </div>
+          <p>1 = Not useful · 5 = Very useful</p>
+        </fieldset>
+        <label for="decision-comment">Optional comment</label>
+        <textarea id="decision-comment" name="comment" maxlength="2000" rows="3" placeholder="What helped or was missing? Avoid sensitive or production details."></textarea>
+        <div class="decision-submit-actions">
+          <button type="submit">Save decision and rating</button>
+        </div>
+      </form>
+      {% if decisions %}<details class="decision-history"><summary>Recent decision telemetry ({{ decisions|length }})</summary>
+        <p>Saved records can help evaluate which evidence-backed options Operators find useful. Ratings are subjective feedback, not verified outcomes.</p>
+        <ol>{% for record in decisions %}<li><strong>{{ record.decision|replace('_', ' ')|capitalize }}</strong> · {% if record.selected_option %}{{ record.recommendation_snapshot.options|selectattr('id', 'equalto', record.selected_option)|map(attribute='title')|first }} · {% endif %}{{ record.usefulness_rating }}/5 · {{ record.created_at.strftime('%Y-%m-%d %H:%M:%S') }} UTC{% if record.comment %}<p>{{ record.comment }}</p>{% endif %}</li>{% endfor %}</ol>
+      </details>{% endif %}
+    {% else %}
+      <p role="status">No evidence-supported comparison is available. The summary must include usable retained citations, and the completed Brief must contain at least two review questions. The Evidence Summary remains available above.</p>
+    {% endif %}
+  </section>
+  {% endif %}
 </section>
 {% if saved %}<script>
   document.addEventListener('click', function (event) {
@@ -68,5 +156,24 @@
     if (!citation) return;
     document.querySelector('.summary-source-list').open = true;
   });
+  const decisionForm = document.querySelector('.decision-feedback');
+  if (decisionForm) {
+    const alternativeChoice = decisionForm.querySelector('input[name="decision"][value="select_alternative"]');
+    const alternativeContainer = decisionForm.querySelector('.alternative-picker');
+    const alternativeOptions = decisionForm.querySelectorAll('input[name="selected_option"]');
+    const updateAlternativePicker = () => {
+      const choosingAlternative = alternativeChoice.checked;
+      alternativeContainer.hidden = !choosingAlternative;
+      alternativeOptions.forEach(option => {
+        option.disabled = !choosingAlternative;
+        option.required = choosingAlternative;
+        if (!choosingAlternative) option.checked = false;
+      });
+    };
+    decisionForm.querySelectorAll('input[name="decision"]').forEach(choice => {
+      choice.addEventListener('change', updateAlternativePicker);
+    });
+    updateAlternativePicker();
+  }
 </script>{% endif %}
 {% endblock %}

@@ -198,6 +198,33 @@ class EvidenceSummaryAction(db.Model):
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
 
 
+class DecisionSupportRecord(db.Model):
+    """Operator response to an evidence-grounded next-step comparison."""
+
+    __tablename__ = "decision_support_records"
+
+    id = db.Column(db.Integer, primary_key=True)
+    run_id = db.Column(
+        db.String(36), db.ForeignKey("investigation_runs.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    brief_id = db.Column(
+        db.Integer, db.ForeignKey("investigation_briefs.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    summary_id = db.Column(
+        db.Integer, db.ForeignKey("evidence_summaries.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    decision = db.Column(db.String(30), nullable=False)
+    selected_option = db.Column(db.String(40), nullable=True)
+    recommendation_snapshot = db.Column(db.JSON, nullable=False)
+    displayed_confidence = db.Column(db.String(20), nullable=False)
+    usefulness_rating = db.Column(db.Integer, nullable=False)
+    comment = db.Column(db.Text, nullable=False, default="")
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
+
+
 class SearchTelemetry(db.Model):
     __tablename__ = "search_telemetry"
 

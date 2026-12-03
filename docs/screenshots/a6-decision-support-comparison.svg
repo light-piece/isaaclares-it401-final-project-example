@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1080" viewBox="0 0 1440 1080">
+<rect width="1440" height="1080" fill="#091522"/>
+<rect x="0" y="0" width="1440" height="42" fill="#07111c"/>
+<circle cx="24" cy="21" r="6" fill="#e87873"/><circle cx="45" cy="21" r="6" fill="#e6b754"/><circle cx="66" cy="21" r="6" fill="#68bd89"/>
+<rect x="220" y="9" width="1000" height="24" rx="12" fill="#122639"/>
+<text x="565" y="26" fill="#9db6c9" font-family="Arial, sans-serif" font-size="12" font-weight="400">localhost · InfraRisk Analyzer A6 demonstration</text>
+<rect x="0" y="42" width="1440" height="1038" fill="#0d2032"/>
+<rect x="0" y="42" width="1440" height="5" fill="#36c5d4"/>
+<text x="78" y="98" fill="#82e8ed" font-family="Arial, sans-serif" font-size="15" font-weight="700">INFRA RISK ANALYZER</text>
+<text x="78" y="148" fill="#effaff" font-family="Arial, sans-serif" font-size="34" font-weight="700">Alternatives, comparison, and confidence</text>
+<text x="78" y="183" fill="#a9c0cf" font-family="Arial, sans-serif" font-size="15" font-weight="400">Completed Investigation Brief · DEMO-A6-01 · Educational demonstration data</text>
+<text x="78" y="238" fill="#82e8ed" font-family="Arial, sans-serif" font-size="13" font-weight="700">COMPARE REVIEW OPTIONS</text>
+<rect x="78" y="270" width="416" height="510" rx="14" fill="#122639" stroke="#365875"/>
+<text x="100" y="302" fill="#82e8ed" font-family="Arial, sans-serif" font-size="12" font-weight="700">PRIMARY</text>
+<text x="100" y="334" fill="#effaff" font-family="Arial, sans-serif" font-size="20" font-weight="700">Investigation Brief next check</text>
+<text x="100" y="375" fill="#d2e1eb" font-family="Arial, sans-serif" font-size="15" font-weight="400">Compare the proposed change with the</text>
+<text x="100" y="398" fill="#d2e1eb" font-family="Arial, sans-serif" font-size="15" font-weight="400">documented deletion policy and recovery</text>
+<text x="100" y="421" fill="#d2e1eb" font-family="Arial, sans-serif" font-size="15" font-weight="400">procedure.</text>
+<text x="100" y="504" fill="#82e8ed" font-family="Arial, sans-serif" font-size="12" font-weight="700">BRIEF BASIS</text>
+<text x="100" y="529" fill="#c7d9e6" font-family="Arial, sans-serif" font-size="14" font-weight="400">Investigation Brief · next_checks</text>
+<text x="100" y="589" fill="#82e8ed" font-family="Arial, sans-serif" font-size="12" font-weight="700">EVIDENCE SUPPORT</text>
+<rect x="100" y="610" width="105" height="34" rx="17" fill="#7e5e1c" stroke="#ffd477"/>
+<text x="126" y="633" fill="#ffe09a" font-family="Arial, sans-serif" font-size="14" font-weight="700">MEDIUM</text>
+<text x="100" y="690" fill="#a9c0cf" font-family="Arial, sans-serif" font-size="13" font-weight="400">One retained Incident Case supports the</text>
+<text x="100" y="710" fill="#a9c0cf" font-family="Arial, sans-serif" font-size="13" font-weight="400">context; the summary states an evidence or</text>
+<text x="100" y="730" fill="#a9c0cf" font-family="Arial, sans-serif" font-size="13" font-weight="400">scope limitation.</text>
+<rect x="512" y="270" width="416" height="510" rx="14" fill="#122639" stroke="#365875"/>
+<text x="534" y="302" fill="#82e8ed" font-family="Arial, sans-serif" font-size="12" font-weight="700">ALTERNATIVE 1</text>
+<text x="534" y="334" fill="#effaff" font-family="Arial, sans-serif" font-size="20" font-weight="700">Remaining uncertainty</text>
+<text x="534" y="375" fill="#d2e1eb" font-family="Arial, sans-serif" font-size="15" font-weight="400">The public Incident Case does not</text>
+<text x="534" y="398" fill="#d2e1eb" font-family="Arial, sans-serif" font-size="15" font-weight="400">establish whether the local Affected</text>
+<text x="534" y="421" fill="#d2e1eb" font-family="Arial, sans-serif" font-size="15" font-weight="400">System has the same configuration.</text>
+<text x="534" y="504" fill="#82e8ed" font-family="Arial, sans-serif" font-size="12" font-weight="700">BRIEF BASIS</text>
+<text x="534" y="529" fill="#c7d9e6" font-family="Arial, sans-serif" font-size="14" font-weight="400">Investigation Brief · uncertainty</text>
+<text x="534" y="589" fill="#82e8ed" font-family="Arial, sans-serif" font-size="12" font-weight="700">EVIDENCE SUPPORT</text>
+<rect x="534" y="610" width="105" height="34" rx="17" fill="#7e5e1c" stroke="#ffd477"/>
+<text x="560" y="633" fill="#ffe09a" font-family="Arial, sans-serif" font-size="14" font-weight="700">MEDIUM</text>
+<text x="534" y="690" fill="#a9c0cf" font-family="Arial, sans-serif" font-size="13" font-weight="400">One retained Incident Case supports the</text>
+<text x="534" y="710" fill="#a9c0cf" font-family="Arial, sans-serif" font-size="13" font-weight="400">context; the summary states an evidence or</text>
+<text x="534" y="730" fill="#a9c0cf" font-family="Arial, sans-serif" font-size="13" font-weight="400">scope limitation.</text>
+<rect x="946" y="270" width="416" height="510" rx="14" fill="#122639" stroke="#365875"/>
+<text x="968" y="302" fill="#82e8ed" font-family="Arial, sans-serif" font-size="12" font-weight="700">ALTERNATIVE 2</text>
+<text x="968" y="334" fill="#effaff" font-family="Arial, sans-serif" font-size="20" font-weight="700">Missing-control question</text>
+<text x="968" y="375" fill="#d2e1eb" font-family="Arial, sans-serif" font-size="15" font-weight="400">Confirm whether deletion protection and</text>
+<text x="968" y="398" fill="#d2e1eb" font-family="Arial, sans-serif" font-size="15" font-weight="400">recovery steps are documented for the</text>
+<text x="968" y="421" fill="#d2e1eb" font-family="Arial, sans-serif" font-size="15" font-weight="400">proposed change.</text>
+<text x="968" y="504" fill="#82e8ed" font-family="Arial, sans-serif" font-size="12" font-weight="700">BRIEF BASIS</text>
+<text x="968" y="529" fill="#c7d9e6" font-family="Arial, sans-serif" font-size="14" font-weight="400">Investigation Brief · missing_control</text>
+<text x="968" y="589" fill="#82e8ed" font-family="Arial, sans-serif" font-size="12" font-weight="700">EVIDENCE SUPPORT</text>
+<rect x="968" y="610" width="105" height="34" rx="17" fill="#7e5e1c" stroke="#ffd477"/>
+<text x="994" y="633" fill="#ffe09a" font-family="Arial, sans-serif" font-size="14" font-weight="700">MEDIUM</text>
+<text x="968" y="690" fill="#a9c0cf" font-family="Arial, sans-serif" font-size="13" font-weight="400">One retained Incident Case supports the</text>
+<text x="968" y="710" fill="#a9c0cf" font-family="Arial, sans-serif" font-size="13" font-weight="400">context; the summary states an evidence or</text>
+<text x="968" y="730" fill="#a9c0cf" font-family="Arial, sans-serif" font-size="13" font-weight="400">scope limitation.</text>
+<rect x="78" y="823" width="1284" height="94" rx="12" fill="#302817" stroke="#b88e3c"/>
+<text x="104" y="860" fill="#ffe09a" font-family="Arial, sans-serif" font-size="17" font-weight="600">Confidence explains evidence support, not probability of correctness or local exposure.</text>
+<text x="104" y="890" fill="#d9c79e" font-family="Arial, sans-serif" font-size="15" font-weight="400">Retained excerpts support the historical incident pattern; inspect source scope before acting.</text>
+</svg>

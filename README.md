@@ -1,11 +1,171 @@
-# InfraRisk Analyzer — A5 Evidence Summary
+# InfraRisk Analyzer — A6 Decision Support
 
-**Student:** Isaac Lares · **Course:** IT 401 · **Assignment:** A5 release evidence
+**Student:** Isaac Lares · **Course:** IT 401 · **Assignment:** A6 decision support
 
-**Development branch:** `isaaclares-it401-a5`. The A4 evidence below remains historical;
-current A5 workflow, live-generation and MySQL evidence is recorded in the
+**Development branch:** `isaaclares-it401-a6`. The A5 workflow, live-generation and
+MySQL evidence remain recorded in the
 [release verification](docs/a5-release-verification.md) and
 [submission PDF](docs/submission/InfraRisk-Analyzer-A5.pdf).
+
+## A6 Decision Support
+
+**Development branch:** `isaaclares-it401-a6` (branched from the A5 project commit).
+The existing A5 Gemini Evidence Summary remains the intelligent feature. A6 adds a
+human decision-support layer to its saved-summary page; it does not replace the
+summary or change a manually assigned Risk Level, Review Status, or production
+approval boundary. The complete A6 evidence document is
+[InfraRisk Analyzer A6 submission](docs/submission/InfraRisk-Analyzer-A6.pdf).
+Rebuild the PDF and vector interface previews with
+`.venv/bin/python scripts/create_a6_submission.py`.
+
+### Decision Support
+
+**Decision problem:** After reviewing a source-backed Incident Case and completing
+an Investigation Brief, an Operator needs to choose a useful next review step while
+recognizing that historical evidence may not describe the local Affected System.
+
+**Target user:** The existing InfraRisk Analyzer Operator: a junior sysadmin,
+network-ops practitioner, or DevOps learner preparing or reviewing an IT Change.
+
+**Generated recommendation:** The interface presents the completed Brief's
+`next_checks` as the primary Next Review Step. The Brief's remaining uncertainty
+and missing-control question become alternatives when present. This ranking is
+deterministic and comes from the existing Brief; Gemini is not asked to generate a
+second recommendation. The current A5 summary supplies retained citations and
+source excerpts that explain the incident context behind the review choices.
+
+**Explanation and evidence:** Each option names its Brief field and the A5 summary
+concepts used to find matching claims. Its evidence disclosure shows each excerpt,
+source handle, source title, and field, marking context-only excerpts when no
+concept-specific claim is available. Citations support historical evidence; they
+do not prove local exposure. The ranking rule and evidence limitation are visible.
+
+**Alternatives and comparison:** The primary step is compared with the Brief's
+uncertainty and missing-control questions. Each card shows its Brief basis,
+Evidence Support, and confidence explanation. Alternatives are omitted when the
+Brief lacks the corresponding content; fewer than two usable steps produces a
+clear no-comparison state.
+
+### Decision Workflow Diagram
+
+```text
+Operator request and completed Investigation Brief
+                         ↓
+Retrieve retained Incident Case, guidance, and research
+                         ↓
+Generate and save the A5 Evidence Summary with citations
+                         ↓
+Check the saved summary matches current effective inputs
+                         ↓
+Explain Brief-based Next Review Steps and compare alternatives
+                         ↓
+Operator accepts, rejects, or selects an alternative
+                         ↓
+Persist the shown options, confidence, decision, rating, comment, and UTC time
+```
+
+### Explainability
+
+**Evidence:** The decision-support layer displays source-attributed excerpts from
+the current A5 Evidence Summary and keeps the original source references available.
+An excerpt is retained curated evidence, not a publisher quotation; citation
+matching alone does not prove that a claim follows from a source.
+
+**Reasoning:** The primary option is the Brief's authored next check. Remaining
+uncertainty and missing-control questions are the alternatives. Each option states
+the Brief field it came from. The application does not infer that a missing
+documented control is absent in the local environment.
+
+**Recommendation strategy:** `services/decision_support.py` builds the comparison
+deterministically from the completed Brief and current A5 summary. A historical
+summary, absent usable citations, or fewer than two Brief questions yields no
+current recommendation comparison. Decision support remains separate from A5
+retrieval and generation.
+
+### Confidence
+
+The label is **Evidence Support**, not a probability that the action is correct or
+that a local system is affected. It is computed per option from claims matching
+that option's A5 evidence concepts. High requires citations from at least two
+retained sources and no stated limitation in the matching sections. Medium
+indicates a matching claim with one source or a relevant limitation. Low means
+only overview context is available, with no concept-specific claim. No usable
+citations means no comparison is shown. A5 always says local applicability is
+unknown; this caveat remains visible at every level and does not reduce support for
+the historical source pattern. A5's structural citation checks do not verify
+entailment or source completeness; Operators must inspect excerpts and limitations.
+
+### User Feedback
+
+The Operator can accept the primary step, reject the recommendation, or select an
+alternative; each submission requires a usefulness rating from 1 to 5 and accepts
+an optional comment. MySQL stores the decision, selected option, displayed
+confidence, timestamp, usefulness rating, comment, summary and Brief identifiers,
+and a snapshot of the options and evidence shown. The page shows recent records for
+that summary. This telemetry could help evaluate which review questions Operators
+find useful and where explanations need work. Ratings are subjective and do not
+prove that a selected step was completed or improved an outcome.
+
+The additive `decision_support_records` table is created by the existing schema
+command: `.venv/bin/flask --app app init-db` against the configured MySQL database.
+Run `.venv/bin/python scripts/a6_mysql_smoke.py` to exercise a disposable feedback
+submission against MySQL; it removes the fixture rows when it completes.
+On November 30, 2026, the student ran this check locally and reported that the
+alternative, confidence snapshot, rating, comment, and UTC timestamp persisted;
+the script reported that it removed its disposable rows.
+
+### Evaluation
+
+The workflow makes the existing evidence easier to act on by separating a primary
+step from alternatives, showing the Brief basis and cited evidence, and requiring
+the Operator to record a response and usefulness rating. The comparison uses
+meaningful criteria: the Brief question each option addresses and the Evidence
+Support level. Limitations include dependence on the quality of the Brief and A5
+citations, a small deterministic set of options, and no observed outcome telemetry
+that confirms whether an action was performed. User ratings and comments are
+feedback, not an accuracy benchmark.
+
+### Screenshots
+
+The PDF includes representative vector interface previews of the recommendation,
+alternatives, confidence, source evidence, and feedback controls. The following
+Chrome captures show the running local demo with educational demonstration data
+and a pre-seeded summary; they are not evidence of a live Gemini request.
+
+![Running A6 recommendation and comparison](docs/screenshots/a6-live-workflow.png)
+
+![Running A6 feedback controls](docs/screenshots/a6-live-feedback.png)
+
+On December 2, 2026, `.venv/bin/pytest -q -p no:cacheprovider` passed
+all 249 existing tests. The following vector previews are illustrative.
+
+![A6 Evidence Summary recommendation and evidence-support label](docs/screenshots/a6-decision-support-desktop.svg)
+
+![A6 alternatives, comparison criteria, and confidence explanations](docs/screenshots/a6-decision-support-comparison.svg)
+
+![A6 accept, alternative selection, reject, rating, and comment controls](docs/screenshots/a6-decision-support-feedback.svg)
+
+### Reliability
+
+- No saved A5 summary: prompt the Operator to generate one before showing Decision
+  Support.
+- Historical or stale summary: keep it readable but suppress current options.
+- Missing citations or too few Brief questions: explain why a comparison is
+  unavailable.
+- Low Evidence Support: show its label and reason beside the step.
+- Missing feedback: require a 1–5 usefulness rating; comment remains optional.
+- Database failure while saving: roll back the request and show the existing
+  database-unavailable response; do not display feedback as saved.
+- Gemini unavailable: existing A5 error behavior remains; no fake output or
+  recommendation is created.
+
+### Future Work
+
+Evaluate the options with Operators using blinded usefulness studies, record
+follow-up outcomes only when verified by the Operator, improve the mapping from
+Brief questions to cited evidence, and broaden candidate steps only when each has a
+clear source and review boundary. Any future confidence calibration should use
+observed outcomes and remain distinct from local risk probability.
 
 ## Current local MySQL setup
 
@@ -217,8 +377,10 @@ messages; failed writes roll back and do not create a successful generation or
 replace earlier saved output. No failed-save cache is kept. Provider calls release
 the database transaction and recheck ownership, the completed brief, effective inputs
 and latest saved version before saving. A stale completion is discarded; it cannot
-replace a newer result. Output and provenance are saved together, and a failed
-transaction rolls back without displaying the attempted output as saved.
+replace a newer result. Output and provenance are saved together in a short
+transaction, and a failed summary save rolls back without displaying the attempted
+output as saved. The separate metadata-only action receipt remains consumed so a
+replayed submission cannot retry an external call.
 
 **Reuse and deliberate regeneration:** Open the saved summary and choose **Generate
 Evidence Summary · reuse saved** to reuse the latest matching version with zero
@@ -529,8 +691,10 @@ app.py                         Flask factory; MySQL configuration
 config.py                      Environment profiles; SQLite restricted to testing
 extensions.py                  Shared Flask-SQLAlchemy extension
 models/__init__.py             Persisted review, source, investigation, telemetry models
+                                DecisionSupportRecord stores A6 Operator responses
 routes/main.py                 Existing home, CRUD, BIND, external-review routes
-routes/incident_evidence.py    Search request validation and investigation presentation
+routes/incident_evidence.py    Investigation, Evidence Summary, and decision-support routes
+services/decision_support.py   Deterministic options, confidence, and feedback persistence
 services/incident_investigation.py Search application seam, normalization, feedback, telemetry
 services/stored_search.py      Parameterized SQL filtering, scoring, union, pagination
 services/evidence_catalog.py   Attributed educational source snapshots

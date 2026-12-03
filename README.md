@@ -43,7 +43,7 @@ do not prove local exposure. The ranking rule and evidence limitation are visibl
 **Alternatives and comparison:** The primary step is compared with the Brief's
 uncertainty and missing-control questions. Each card shows its Brief basis,
 Evidence Support, and confidence explanation. Alternatives are omitted when the
-Brief lacks the corresponding content; fewer than two usable steps produces a
+Brief lacks the corresponding content; a missing next check or fewer than two usable steps produces a
 clear no-comparison state.
 
 ### Decision Workflow Diagram
@@ -78,7 +78,7 @@ documented control is absent in the local environment.
 
 **Recommendation strategy:** `services/decision_support.py` builds the comparison
 deterministically from the completed Brief and current A5 summary. A historical
-summary, absent usable citations, or fewer than two Brief questions yields no
+summary, absent usable citations, a missing next check, or fewer than two Brief questions yields no
 current recommendation comparison. Decision support remains separate from A5
 retrieval and generation.
 
@@ -137,7 +137,7 @@ and a pre-seeded summary; they are not evidence of a live Gemini request.
 ![Running A6 feedback controls](docs/screenshots/a6-live-feedback.png)
 
 On December 2, 2026, `.venv/bin/pytest -q -p no:cacheprovider` passed
-all 249 existing tests. The following vector previews are illustrative.
+all 250 tests. The following vector previews are illustrative.
 
 ![A6 Evidence Summary recommendation and evidence-support label](docs/screenshots/a6-decision-support-desktop.svg)
 

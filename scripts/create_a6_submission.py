@@ -298,7 +298,7 @@ def build_pdf():
     sections = [
         ("Decision support", "Target: the Operator. Decision: choose a bounded next review step after a completed Brief and current A5 summary."),
         ("Explainability", "The deterministic selection uses next_checks first, then uncertainty and missing_control. Source excerpts support incident context; limits remain visible."),
-        ("Reliability", "No summary prompts generation. Historical or stale summaries stay readable but have no current comparison. Missing citations or fewer than two usable Brief questions show a no-recommendation state. Gemini failure creates no fabricated result."),
+        ("Reliability", "No summary prompts generation. Historical or stale summaries stay readable but have no current comparison. Missing citations, a missing next check, or fewer than two usable Brief questions show a no-recommendation state. Gemini failure creates no fabricated result."),
         ("Feedback persistence", "DecisionSupportRecord stores shown options, confidence, response, rating, comment, summary/Brief IDs, and timestamp in MySQL. On November 30, the student reported a successful disposable MySQL persistence smoke check."),
         ("Evaluation", "The UI makes evidence and alternatives comparable and captures usefulness feedback. Limits include Brief quality, citation entailment, a small set of options, and no verified outcome data."),
         ("Application organization", "services/decision_support.py separates DSS rules from A5 retrieval and Gemini generation; routes/incident_evidence.py owns the workflow; models/__init__.py stores telemetry."),

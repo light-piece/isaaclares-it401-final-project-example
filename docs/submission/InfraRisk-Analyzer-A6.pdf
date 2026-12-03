@@ -275,7 +275,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 11 0 R >>
 endobj
 13 0 obj
-<< /Length 3743 >>
+<< /Length 3824 >>
 stream
 0.035 0.082 0.133 rg
 0 0 612 792 re f
@@ -294,22 +294,23 @@ BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 611 Tm (The deterministic selection 
 BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 600 Tm (Source excerpts support incident context; limits remain visible.) Tj ET
 BT /F2 11 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 578 Tm (Reliability) Tj ET
 BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 560 Tm (No summary prompts generation. Historical or stale summaries stay readable but have no) Tj ET
-BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 549 Tm (current comparison. Missing citations or fewer than two usable Brief questions show a no-) Tj ET
-BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 538 Tm (recommendation state. Gemini failure creates no fabricated result.) Tj ET
-BT /F2 11 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 516 Tm (Feedback persistence) Tj ET
-BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 498 Tm (DecisionSupportRecord stores shown options, confidence, response, rating, comment,) Tj ET
-BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 487 Tm (summary/Brief IDs, and timestamp in MySQL. On November 30, the student reported a) Tj ET
-BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 476 Tm (successful disposable MySQL persistence smoke check.) Tj ET
-BT /F2 11 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 454 Tm (Evaluation) Tj ET
-BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 436 Tm (The UI makes evidence and alternatives comparable and captures usefulness feedback.) Tj ET
-BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 425 Tm (Limits include Brief quality, citation entailment, a small set of options, and no) Tj ET
-BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 414 Tm (verified outcome data.) Tj ET
-BT /F2 11 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 392 Tm (Application organization) Tj ET
-BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 374 Tm (services/decision_support.py separates DSS rules from A5 retrieval and Gemini generation;) Tj ET
-BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 363 Tm (routes/incident_evidence.py owns the workflow; models/__init__.py stores telemetry.) Tj ET
-BT /F2 11 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 341 Tm (Future work) Tj ET
-BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 323 Tm (Study Operator usefulness, refine Brief-to-evidence mapping, and add options only when) Tj ET
-BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 312 Tm (their source and decision boundary are clear.) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 549 Tm (current comparison. Missing citations, a missing next check, or fewer than two usable) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 538 Tm (Brief questions show a no-recommendation state. Gemini failure creates no fabricated) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 527 Tm (result.) Tj ET
+BT /F2 11 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 505 Tm (Feedback persistence) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 487 Tm (DecisionSupportRecord stores shown options, confidence, response, rating, comment,) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 476 Tm (summary/Brief IDs, and timestamp in MySQL. On November 30, the student reported a) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 465 Tm (successful disposable MySQL persistence smoke check.) Tj ET
+BT /F2 11 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 443 Tm (Evaluation) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 425 Tm (The UI makes evidence and alternatives comparable and captures usefulness feedback.) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 414 Tm (Limits include Brief quality, citation entailment, a small set of options, and no) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 403 Tm (verified outcome data.) Tj ET
+BT /F2 11 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 381 Tm (Application organization) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 363 Tm (services/decision_support.py separates DSS rules from A5 retrieval and Gemini generation;) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 352 Tm (routes/incident_evidence.py owns the workflow; models/__init__.py stores telemetry.) Tj ET
+BT /F2 11 Tf 0.937 0.980 1.000 rg 1 0 0 1 46 330 Tm (Future work) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 312 Tm (Study Operator usefulness, refine Brief-to-evidence mapping, and add options only when) Tj ET
+BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 301 Tm (their source and decision boundary are clear.) Tj ET
 BT /F2 10 Tf 0.510 0.910 0.929 rg 1 0 0 1 46 108 Tm (Representative interface previews) Tj ET
 BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 90 Tm (Three vector previews accompany this PDF: recommendation and evidence, alternative) Tj ET
 BT /F1 8 Tf 0.780 0.851 0.902 rg 1 0 0 1 46 76 Tm (comparison and confidence, and feedback controls. They are design views based on the) Tj ET
@@ -335,9 +336,9 @@ xref
 0000011763 00000 n 
 0000015666 00000 n 
 0000015804 00000 n 
-0000019600 00000 n 
+0000019681 00000 n 
 trailer
 << /Size 15 /Root 1 0 R >>
 startxref
-19738
+19819
 %%EOF

@@ -145,7 +145,7 @@
         <ol>{% for record in decisions %}<li><strong>{{ record.decision|replace('_', ' ')|capitalize }}</strong> · {% if record.selected_option %}{{ record.recommendation_snapshot.options|selectattr('id', 'equalto', record.selected_option)|map(attribute='title')|first }} · {% endif %}{{ record.usefulness_rating }}/5 · {{ record.created_at.strftime('%Y-%m-%d %H:%M:%S') }} UTC{% if record.comment %}<p>{{ record.comment }}</p>{% endif %}</li>{% endfor %}</ol>
       </details>{% endif %}
     {% else %}
-      <p role="status">No evidence-supported comparison is available. The summary must include usable retained citations, and the completed Brief must contain at least two review questions. The Evidence Summary remains available above.</p>
+      <p role="status">No evidence-supported comparison is available. The summary must include usable retained citations, and the completed Brief must contain a next check and at least one alternative. The Evidence Summary remains available above.</p>
     {% endif %}
   </section>
   {% endif %}

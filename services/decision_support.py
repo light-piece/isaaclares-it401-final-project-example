@@ -127,7 +127,7 @@ def build_decision_support(brief, summary):
             "evidence_concepts": list(concepts),
             "evidence": evidence,
         })
-    if len(options) < 2:
+    if len(options) < 2 or options[0]["id"] != "primary":
         return None
     return {
         "primary": options[0],

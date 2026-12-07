@@ -714,12 +714,15 @@ scripts/build_a4_report.py     README-to-HTML submission renderer
 tests/                        Route, retrieval, service, workflow regression tests
 docs/a4/                      Schema, evaluation, raw verification evidence
 docs/screenshots/             Submission screenshots
-docs/submission/              A1–A4 reports and HTML sources
+docs/submission/              Assignment reports and evidence, including A5 and A6 PDFs
 ```
 
 Search responsibilities are split among request handling, retrieval/service logic, models, and templates. No advanced architecture pattern is required to follow the GET → SQLAlchemy → MySQL → results flow.
 
 ## Known Limitations
+
+The following search and workflow limitations remain relevant alongside the A6
+decision-support limitations described above.
 
 - Substring matching has no synonyms, stemming, phrase adjacency, typo tolerance, embeddings, or personalization.
 - Relevance is rule-based and can rank off-intent title matches above useful background evidence, as the rollback evaluation shows.
@@ -730,6 +733,16 @@ Search responsibilities are split among request handling, retrieval/service logi
 - Deterministic BIND adapters simulate local actions by default. The registered Docker adapter is optional; production execution is outside scope.
 - Public source summaries are snapshots. Normal searches do not refresh external sources.
 
-## Future Work — A5 and Later
+## Future Work
 
-Evaluate MySQL full-text indexing or a dedicated retrieval index, add query suggestions and source-refinement prompts, and test synonym handling against a larger relevance judgment set. Later work may introduce embeddings, semantic retrieval, recommendations, and retrieval-augmented explanations grounded in retained evidence. Accurate query-to-click attribution, authenticated accounts, and personalized ranking require additional identity and privacy design. None is claimed as implemented in A4.
+Build on the A5 Evidence Summary and A6 decision-support interface by evaluating
+recommendations with Operators, improving how Brief questions map to cited
+evidence, and collecting verified follow-up outcomes. Use feedback and outcomes
+to assess usefulness and, if appropriate, calibrate Evidence Support without
+presenting it as a probability of local risk.
+
+For search, evaluate MySQL full-text indexing or a dedicated retrieval index,
+query suggestions, source-refinement prompts, and synonym handling against a
+larger relevance judgment set. Embeddings and semantic retrieval remain possible
+future enhancements. Accurate query-to-click attribution, authenticated accounts,
+and personalized ranking require additional identity and privacy design.
